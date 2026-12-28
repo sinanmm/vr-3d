@@ -27,8 +27,10 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 -
 .panel.held{outline-color:var(--acc)}
 .panel[hidden]{display:none}
 .scr{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:16/9}
-.ytBox{border-radius:0;overflow:visible}   /* no rounded mask over a playing video: iPhones can drop the picture */
+#world .ytBox,#worldR .ytBox{border-radius:0;overflow:visible}   /* no rounded mask over a playing video: iPhones can drop the picture */
 .scr iframe{width:100%;height:100%;border:0;display:block}
+#world .ytBox.clip,#worldR .ytBox.clip{overflow:hidden}
+.fb-video iframe{width:100%!important;height:100%!important}
 .scr canvas{width:100%;height:100%;display:block;background:#000}
 .grab{height:34px;display:flex;align-items:center;justify-content:center}
 .grab::after{content:"";width:150px;height:9px;border-radius:9px;background:rgba(255,255,255,.4)}
@@ -88,7 +90,7 @@ button.flash{transform:scale(.92);background:var(--acc);color:#001018}
 #menu h3{margin:4px 0 0;font-size:15px;color:#aab4cc;font-weight:600}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 button.sel{border-color:var(--acc);color:var(--acc)}
-#url,#wurl,#castCode{flex:1;min-width:0;font:16px inherit;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:0 14px;min-height:54px}
+#wurl,#castCode{flex:1;min-width:0;font:16px inherit;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:0 14px;min-height:54px}
 .tbar{pointer-events:auto;position:absolute;left:12px;right:12px;top:max(56px,calc(env(safe-area-inset-top) + 46px));display:flex;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--glass);border-radius:22px;padding:10px;max-width:520px;margin:auto}
 .sw{width:54px;padding:0;border:3px solid rgba(255,255,255,.25)}
 .sw.sel{border-color:#fff}
@@ -113,6 +115,7 @@ body.vr{touch-action:none}
 #worldR iframe,.ytCover{pointer-events:none!important}
 #hudR #ring,#hudR .tbar{pointer-events:auto}
 body.vr #world iframe{pointer-events:none}   /* so a tap / Cardboard button always reaches SK Vision */
+body.vr #world .basic iframe{pointer-events:auto}   /* closed players only listen to a finger inside them */
 body.vr #hud,body.vr #hudR{overflow:hidden;padding:0}
 body.vr #chip,body.vr #menuBtn,body.vr .hudb,body.vr #shot{display:none}
 body.vr #toast{top:auto;bottom:8px;max-width:72%;padding:6px 14px;font-size:12px;z-index:3;background:rgba(30,33,41,.92);border-radius:999px}
@@ -122,8 +125,8 @@ body.vr .tbar .sw{width:44px}
 #hudR #toast,#hudR .tbar{translate:calc(-1*var(--hudDx,0px)) 0}
 body.vr #menu,#hudR #menu{left:0;top:0;right:auto;bottom:auto;width:480px;max-width:none;max-height:none;overflow:visible;margin:0;transform-origin:0 0}
 /* VR windows: frosted glass is drawn in WebGL behind them (see glass()), the page only adds the content.
-   Screens are laid out small (480 px instead of 760) and scaled up: bigger text and far less memory. The video keeps its size
-   (iPhones cut the picture off when a playing YouTube player is resized), so its buttons are bigger instead: --u */
+   Screens are laid out small (480 px instead of 760) and scaled up: bigger text and far less memory. The video window keeps its size
+   (its player is scaled in fitPlayers), so its buttons are bigger instead: --u */
 body.vr .panel{--u:1;box-shadow:none;background:none;border-color:transparent;outline:0}
 body.vr .ytp{--u:1.58}
 body.vr .clockp,body.vr .wxp,body.vr .info,body.vr .kbp{background:rgba(44,48,58,.55)}
@@ -145,6 +148,17 @@ body.vr .panel .vbar button{width:calc(var(--u)*40px);min-height:calc(var(--u)*4
 body.vr .panel .vbar button.hover{background:#fff;color:#000}
 .ytCover{position:absolute;inset:0;display:grid;place-content:center;background:#0b0d13;color:#cdd5ea;font-size:30px;text-align:center}
 .ytCover[hidden]{display:none}
+/* paste a video link: a normal flat sheet, for fingers */
+#sheet{position:fixed;inset:0;z-index:12;display:grid;place-items:center;overflow:auto;padding:14px max(18px,env(safe-area-inset-left));background:rgba(4,6,11,.72);touch-action:auto}
+#sheet[hidden]{display:none}
+#sheet form{width:100%;max-width:560px;background:#171b26;border:1px solid rgba(255,255,255,.14);border-radius:24px;padding:18px;display:grid;gap:12px}
+#sheet h2{margin:0;font-size:22px;line-height:1.15}#sheet p{margin:0;font-size:14px;line-height:1.4;color:#c3cce0}
+#sheet .row{display:flex;flex-wrap:wrap;gap:8px}#sheet .row button{min-height:48px;font-size:16px}#sheet .row button.main{flex:1;background:var(--acc);color:#001018;border:0}
+#sheet input,#startLink{width:100%;min-height:50px;font:16px/1.2 inherit;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:0 14px;user-select:text;-webkit-user-select:text}
+#sheet input:focus-visible,#startLink:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#sheet #linkMsg{color:#9fe9ff;min-height:20px}#linkOld:empty{display:none}#sheet #linkOld button{min-height:44px;font-size:14px;padding:0 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#startLink{margin:12px 0 0}
+#camName{font-weight:400;opacity:.75;margin-left:8px}
 /* Home: round app icons floating in the room; popups() puts every icon on its own spot, bent by the lens */
 body.vr #ring .app{left:0!important;top:0!important;width:72px;height:72px;margin:-36px 0 0 -36px;border:0;background:none;box-shadow:none;will-change:translate,scale}
 body.vr #ring .app i{border-radius:50%;background-image:linear-gradient(160deg,rgba(255,255,255,.38),rgba(255,255,255,0) 55%,rgba(0,0,0,.18));box-shadow:0 8px 20px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.28)}
@@ -194,7 +208,9 @@ body.vr #vrUI{display:block}
   <div id="toast"></div>
   <div id="ring" data-ownstyle hidden></div>
   <div id="menu" data-ownstyle hidden>
-    <h3>VR headset</h3>
+    <h3>Videos from any site</h3>
+    <div class="row"><button data-act="link">Paste a video link</button><button data-act="edge">Fix black strip</button></div>
+    <h3>VR headset<span id="camName" class="vrOnly"></span></h3>
     <div class="row"><button data-act="vr"><span class="noVR">Cardboard view</span><span class="vrOnly">Leave VR</span></button><button data-act="recenter" class="vrOnly">Bring all here</button><button data-act="roomIn" class="vrOnly">Room closer</button><button data-act="roomOut" class="vrOnly">Room wider</button><button data-act="camNext" class="vrOnly">Change camera</button><button data-act="sepL" class="vrOnly">Lenses closer</button><button data-act="sepR" class="vrOnly">Lenses wider</button></div>
     <h3 class="noVR">Play</h3>
     <div class="row noVR"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button></div>
@@ -208,8 +224,6 @@ body.vr #vrUI{display:block}
     <div class="row"><button data-act="recenter" class="noVR">Bring all here</button><button data-act="wx" id="bWx" class="noVR">Hide weather</button><button data-act="clearObj">Remove 3D objects</button><button data-act="skel">Hide hands</button><button data-act="handsOn" id="bHands" hidden>Turn hand tracking on</button><button data-act="swapLR" class="noVR">Swap left/right</button><button data-act="resetLayout" class="noVR">Reset layout</button><button class="noVR" data-act="beep">Sound test</button></div>
     <h3>Drawings</h3>
     <div class="row"><button data-act="clearDraw">Clear drawings</button><button data-act="keepDraw" id="bKeep">Keep drawings: Off</button></div>
-    <h3 class="noVR">Play a YouTube link</h3>
-    <div class="row noVR"><input id="url" placeholder="Paste a YouTube link" inputmode="url" autocomplete="off"><button data-act="load">Play</button></div>
     <div class="row"><button data-act="close">Close menu</button></div>
   </div>
   <button id="menuBtn" data-act="menu">Menu</button>
@@ -227,6 +241,15 @@ body.vr #vrUI{display:block}
   <div class="vs"><button data-act="sepL" aria-label="Lenses closer">−</button><span>Lens spacing</span><button data-act="sepR" aria-label="Lenses wider">+</button></div></div>
 <div id="rotate"><i></i><b>Turn your phone sideways</b><p>Then slide it into your Cardboard headset. If the picture does not turn, switch off rotation lock.</p><button data-act="vr">Leave VR</button></div>
 
+<div id="sheet" hidden><form id="linkForm">
+  <h2>Play any video link</h2>
+  <input id="link" type="text" inputmode="url" enterkeyhint="go" placeholder="Paste a link here" aria-label="Video link" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div class="row"><button type="button" id="linkPaste">Paste</button><button type="submit" id="linkGo" class="main">Play</button><button type="button" id="linkClose">Cancel</button></div>
+  <p id="linkMsg" role="status"></p>
+  <div class="row" id="linkOld"></div>
+  <p><b>Both eyes:</b> YouTube, Vimeo, TikTok, Twitch, Facebook, Streamable, video files (.mp4, .mov, .m3u8)<br><b>Left eye only:</b> Instagram, X, Dailymotion, Google Drive, other sites<br><b>Not possible:</b> Netflix, Prime Video, Hotstar (copy protection)</p>
+</form></div>
+
 <div id="start">
   <div class="card"><div>
     <h1>SK <span>Vision</span></h1>
@@ -239,6 +262,7 @@ body.vr #vrUI{display:block}
     </ul></div><div>
     <button id="go">Start</button>
     <button id="goVR">Start in VR headset</button>
+    <input id="startLink" type="text" inputmode="url" placeholder="Video link (optional)" aria-label="Video link (optional)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div id="st"></div>
   </div></div>
 </div>
@@ -259,7 +283,7 @@ const UP = new THREE.Vector3(0, 1, 0);
    World units are millimetres, so IPD (distance between your eyes) is 63. */
 const IPD = 63, HUD_D = 1500;
 const vr = {on: false, sep: 0, zoom: 1, saved: null, fs: false, lock: null, shot: false};
-try { vr.sep = +localStorage.getItem('skv-vrsep') || 0; vr.zoom = +localStorage.getItem('skv-vrzoom') || 1; } catch {}
+try { vr.sep = +localStorage.getItem('skv-vrsep') || 0; vr.zoom = +localStorage.getItem('skv-zoom2') || 1; } catch {}
 let X0 = 0;
 /* Cardboard lenses bend the picture outwards, so everything is drawn bent inwards by the same amount (the curved shape
    you see on the phone) and looks straight through the lens. Numbers: Google Cardboard, lens 42 mm above the screen. */
@@ -294,14 +318,14 @@ glScene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(800, 1600, 900); glScene.add(sun);
 /* The room must look life-size through the lenses. trueF = how many px one unit of tan(angle) takes in the headset;
    camTan = tan of half the angle the camera sees along its long side (0.65 normal lens, 1.3 ultra wide).
-   With the ultra wide camera the room is shown 1:1. A normal camera sees too little for that, so it is enlarged until it fills
+   The ultra wide camera fills the whole view at life size. A normal camera sees too little for that, so it is enlarged until it fills
    two thirds of the height; around it the room carries on softly blurred. Screens use the same scale, so they stay glued to the room. */
 const trueF = () => lens.L / lens.g;
 let camTan = .649;
 function viewFov(){
   if (!vr.on) return 66;
   let f = trueF();
-  if (world === 'room' && cam.videoWidth){ const vw = cam.videoWidth, vh = cam.videoHeight; f = Math.max(f, H / 3 / (camTan * vh / Math.max(vw, vh))) * vr.zoom; }
+  if (world === 'room' && cam.videoWidth){ const vw = cam.videoWidth, vh = cam.videoHeight, t = camTan * vh / Math.max(vw, vh); f = Math.max(f, H / (t > .85 ? 2 : 3) / t) * vr.zoom; }
   return THREE.MathUtils.radToDeg(2 * Math.atan(H / 2 / f));
 }
 /* size in px at which the camera picture is drawn, centred in the view */
@@ -527,7 +551,7 @@ const KROWS = ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const kb = makePanel(`<div class="kout"><span class="ktext"></span><i class="kcar"></i></div>
   ${KROWS.map(r => `<div class="krow">${[...r].map(c => `<button class="key" data-act="key" data-k="${c}">${c}</button>`).join('')}</div>`).join('')}
   <div class="krow"><button class="key" data-act="key" data-k=".">.</button><button class="key" data-act="key" data-k="/">/</button><button class="key wide" data-act="key" data-k=" ">space</button><button class="key" data-act="key" data-k="-">-</button><button class="key" data-act="bksp">⌫</button></div>
-  <div class="krow"><button data-act="kClear">Clear</button><button data-act="kGo" class="kgo">Search / Go</button><button data-act="kYT">Play YT link</button><button data-act="kStock">Stock chart</button><button class="noVR" data-act="kClose">Close</button></div>`, 760, 'kbp', 1350);
+  <div class="krow"><button data-act="kClear">Clear</button><button data-act="kGo" class="kgo">Search / Go</button><button data-act="kYT">Play link</button><button data-act="kStock">Stock chart</button><button class="noVR" data-act="kClose">Close</button></div>`, 760, 'kbp', 1350);
 kb.element.hidden = true;
 const PLAYLISTS = [['Top Hits', '37i9dQZF1DXcBWIGoYBM5M'], ['Top 50 India', '37i9dQZEVXbLZ52XmnySJg'], ['Top 50 Global', '37i9dQZEVXbMDoHDwVN2tF'], ['Lofi beats', '37i9dQZF1DWWQRwui0ExPn']];
 const sp = makePanel(`
@@ -638,14 +662,14 @@ function closeScreen(o){
   o.element.hidden = true;
   if (FRAME.has(o)){ const f = q(o, FRAME.get(o)); if (!blank(f)){ f.dataset.later = f.getAttribute('src'); f.src = 'about:blank'; } }
   else if (o === sp) spOff();
-  else if (o === vid){ o.userData.resume = ytReady && ytState === 1; if (o.userData.resume){ wantPlay = false; ytP.pauseVideo(); } if (light) ytRightOff(); }   // keep the right-eye player: a new one would need another finger tap
+  else if (o === vid){ o.userData.resume = ytReady && (ytState === 1 || (ytState === 3 && wantPlay)); if (ytL.basic) ytDrop(); else if (wantPlay || ytState === 1 || ytState === 3){ wantPlay = false; if (ytReady) ytP.pauseVideo(); } if (light) ytRightOff(); }   // keep the right-eye player: a new one would need another finger tap
 }
 function openScreen(o){
   if (vr.on && BIG.includes(o)) for (const p of BIG) if (p !== o && !p.element.hidden) closeScreen(p);
   o.element.hidden = false;
   if (FRAME.has(o)){ const f = q(o, FRAME.get(o)); if (f.dataset.later){ f.src = f.dataset.later; delete f.dataset.later; } }
   else if (o === sp) spInit();
-  else if (o === vid){ if (vr.on) ytRightOn(); if (o.userData.resume){ o.userData.resume = false; ytPlay(); } }
+  else if (o === vid){ if (!ytP) loadYT(ytId, false); if (vr.on) ytRightOn(); if (o.userData.resume){ o.userData.resume = false; ytPlay(); } fitPlayers(); }
 }
 function front(o, yOff = 0, yaw = 0){
   openScreen(o); toggleMenu(false);
@@ -714,13 +738,151 @@ async function loadWeather(){
   } catch { q(wx, '.wxC').textContent = 'Weather unavailable right now'; }
 }
 
-/* ---------- YouTube (official IFrame Player API) ----------
-   Phones only start sound after a real finger touch; pinching or looking does not count. So: the player loads behind the
-   start screen, the tap on Start "unlocks" it, and if the phone still says no we play muted and ask for one tap. */
+/* ---------- videos from any link ----------
+   YouTube, Vimeo, TikTok, Twitch, Facebook, Streamable and plain video files take orders from this page, so our buttons and both eyes work.
+   Every other site only has a closed player: it is shown, but only a finger can press play in it, and in VR only the left eye gets it. */
 const YT_ERR = {2: 'That YouTube link is not valid', 5: 'This browser cannot play that video', 100: 'That video was removed or is private',
   101: 'The owner only allows that video on YouTube itself. Try another one', 153: 'YouTube needs a normal web address. Open SK Vision from its https link, not as a saved file'};
 YT_ERR[150] = YT_ERR[101];
-let ytApi = null, ytP = null, ytReady = false, ytId = '', ytState = -1, muted = true, wantPlay = false, needTap = '', watchT = 0, mutedT = 0, soundNext = false;
+const NO_PLAY = /(^|\.)(netflix|primevideo|hotstar|jiohotstar|disneyplus|hulu|hbomax|max|sonyliv|zee5|crunchyroll)\.com$|(^|\.)tv\.apple\.com$/;
+/* what is behind a link: {k: kind, id, key: how we remember it, name}, or {err: what to tell you}. fin = the short link was already looked up */
+function linkOf(s, fin){
+  s = (s || '').trim(); if (/^[\w-]{11}$/.test(s)) return {k: 'yt', id: s, key: s, name: 'YouTube'};
+  let u, m; try { u = new URL((s.match(/https?:\/\/[^\s"'<>]+/i) || [/^[\w-]+(\.[\w-]+)+([/?]\S*)?$/.test(s) ? 'https://' + s : ''])[0]); u.protocol = 'https:'; } catch { return null; }
+  const h = u.hostname.toLowerCase(), p = u.pathname, g = k => u.searchParams.get(k) || '', is = (...d) => d.some(x => h === x || h.endsWith('.' + x)), key = u.href;
+  const ok = (k, id, o) => ({k, id, key, name: SITE[k].name, ...o}), closed = (name, src) => ({k: 'page', key, name, src, basic: true}), err = t => ({err: t}), short = {k: 'short', key};
+  const itself = n => err(`Open the video itself on ${n}, then copy its link`);
+  if (is('youtube.com', 'youtu.be', 'youtube-nocookie.com')){
+    const id = is('youtu.be') ? p.slice(1, 12) : g('v') || (p.match(/\/(?:shorts|embed|live|v)\/([\w-]{11})/) || [])[1];
+    return /^[\w-]{11}$/.test(id || '') ? linkOf(id) : itself('YouTube');
+  }
+  if (is('vimeo.com')) return (m = p.match(/\/(\d{6,})(?:\/([\da-f]{6,}))?/)) ? ok('vimeo', m[1], {h: m[2] || g('h').replace(/\W/g, '')}) : itself('Vimeo');
+  if (is('tiktok.com')) return (m = p.match(/\/(?:video|v1|v)\/(\d{8,})/)) ? ok('tiktok', m[1]) : /^v[mt]\./.test(h) || p.startsWith('/t/') ? fin ? itself('TikTok') : short : itself('TikTok');
+  if (is('twitch.tv')){
+    if (m = is('clips.twitch.tv') ? p.match(/^\/([\w-]{8,})/) : p.match(/\/clip\/([\w-]+)/)) return closed('Twitch', `https://clips.twitch.tv/embed?clip=${m[1]}&parent=${location.hostname}&muted=true`);
+    if (m = p.match(/\/videos?\/(\d+)/)) return ok('twitch', 'video=v' + m[1]);
+    return (m = p.match(/^\/(\w{3,25})\/?$/)) && !/^(directory|videos|search|downloads|settings)$/.test(m[1]) ? ok('twitch', 'channel=' + m[1], {live: true}) : itself('Twitch');
+  }
+  if (is('fb.watch') || (is('facebook.com') && p.startsWith('/share/') && !fin)) return fin ? itself('Facebook') : short;
+  if (is('facebook.com')) return /\/(videos?|watch|reel|share)\b/.test(p) ? ok('fb', key) : itself('Facebook');
+  if (is('streamable.com')) return (m = p.match(/^\/(?:[eos]\/)?([a-z\d]{4,})$/i)) ? ok('streamable', m[1]) : itself('Streamable');
+  if (NO_PLAY.test(h)) return err(`${h.replace(/^(www|m|play)\./, '')} only plays in its own app (copy protection), so it cannot be shown here`);
+  if (is('dropbox.com')){ u.searchParams.delete('dl'); u.searchParams.set('raw', '1'); }
+  if (/\.(mp4|m4v|mov|webm|ogv|m3u8)$/i.test(p)) return ok('file', u.href);
+  if (is('dai.ly', 'dailymotion.com')) return (m = is('dai.ly') ? p.match(/^\/(\w+)/) : [0, g('video') || (p.match(/\/video\/(\w+)/) || [])[1]]) && m[1] ? closed('Dailymotion', 'https://geo.dailymotion.com/player.html?video=' + m[1]) : itself('Dailymotion');
+  if (is('instagram.com')) return p.startsWith('/share/') && !fin ? short : (m = p.match(/\/(reel|reels|p|tv)\/([\w-]+)/)) ? closed('Instagram', `https://www.instagram.com/${m[1] === 'p' ? 'p' : 'reel'}/${m[2]}/embed/`) : itself('Instagram');
+  if (is('t.co')) return fin ? itself('X') : short;
+  if (is('x.com', 'twitter.com')) return (m = p.match(/\/status\/(\d+)/)) ? closed('X', `https://platform.twitter.com/embed/Tweet.html?id=${m[1]}&theme=dark`) : itself('X');
+  if (is('drive.google.com')) return (m = p.match(/\/d\/([\w-]+)/) || [0, g('id')])[1] ? closed('Google Drive', `https://drive.google.com/file/d/${m[1]}/preview`) : itself('Google Drive');
+  if (is('loom.com')) return (m = p.match(/\/(?:share|embed)\/([\da-f]{20,})/)) ? closed('Loom', 'https://www.loom.com/embed/' + m[1]) : itself('Loom');
+  return closed(h.replace(/^www\./, ''), key);
+}
+
+/* How to talk to each player. on = a message from it, do = orders for it */
+let fbSdk = null, extN = 0;
+const pjs = (p, o) => p.post(JSON.stringify({context: 'player.js', version: '0.0.11', ...o})), twt = (p, eventName, params) => p.post({eventName, params, namespace: 'twitch-embed-player-proxy'});
+const SITE = {
+  yt: {name: 'YouTube'},
+  vimeo: {name: 'Vimeo', src: l => `https://player.vimeo.com/video/${l.id}?muted=1&playsinline=1&dnt=1${l.h ? '&h=' + l.h : ''}`, hello: p => p.post({method: 'ping'}),
+    on(p, d){
+      const v = d.data || {};
+      if (d.event === 'ready' || d.method === 'ping'){ if (p.ready()) for (const e of ['play', 'playing', 'pause', 'ended', 'timeupdate', 'bufferstart', 'bufferend', 'seeked', 'error']) p.post({method: 'addEventListener', value: e}); return; }
+      if (v.seconds != null) p.time(v.seconds);
+      const n = {play: p.s === 1 ? 1 : 3, playing: 1, pause: 2, ended: 0, bufferstart: p.s === 1 ? 3 : null, bufferend: p.s === 3 ? 1 : null}[d.event]; if (n != null) p.set(n);
+      if (d.event === 'error' && v.method === 'play') p.ev.onAutoplayBlocked && p.ev.onAutoplayBlocked();
+    },
+    do: {play: p => p.post({method: 'play'}), pause: p => p.post({method: 'pause'}), seek: (p, t) => p.post({method: 'setCurrentTime', value: t}), mute: (p, m) => p.post({method: 'setMuted', value: m})}},
+  tiktok: {name: 'TikTok', src: l => `https://www.tiktok.com/player/v1/${l.id}?autoplay=1&muted=1&rel=0`,          // it ignores orders until it has played once, so it starts muted by itself
+    on(p, d){
+      if (!d['x-tiktok-player']) return;
+      if (d.type === 'onPlayerReady') p.ready(); else if (d.type === 'onStateChange') p.set(d.value);
+      else if (d.type === 'onCurrentTime') p.time(d.value.currentTime); else if (d.type === 'onMute') p.m = !!d.value; else if (d.type === 'onError') p.ev.onError && p.ev.onError({data: 0});
+    },
+    do: {play: p => p.post({'x-tiktok-player': true, type: 'play'}), pause: p => p.post({'x-tiktok-player': true, type: 'pause'}), seek: (p, t) => p.post({'x-tiktok-player': true, type: 'seekTo', value: t}), mute: (p, m) => p.post({'x-tiktok-player': true, type: m ? 'mute' : 'unMute'})}},
+  twitch: {name: 'Twitch', src: l => `https://player.twitch.tv/?${l.id}&parent=${location.hostname}&autoplay=false&muted=true`,
+    on(p, d){
+      if (d.namespace === 'twitch-embed' && d.eventName === 'ready') p.ready();
+      if (d.namespace !== 'twitch-embed-player-proxy' || d.eventName !== 'UPDATE_STATE') return;
+      const v = d.params || {}; if (v.currentTime != null) p.time(v.currentTime); if (v.muted != null) p.m = v.muted;
+      const n = {Idle: 2, Buffering: 3, Playing: 1, Ended: 0}[v.playback]; if (n != null) p.set(n);
+    },
+    do: {play: p => twt(p, 3), pause: p => twt(p, 2), seek: (p, t) => twt(p, 4, t), mute: (p, m) => twt(p, 10, m)}},
+  streamable: {name: 'Streamable', src: l => 'https://streamable.com/o/' + l.id,
+    on(p, d){
+      if (d.context !== 'player.js') return; const v = d.value || {};
+      if (d.event === 'ready'){ if (p.ready()) for (const e of ['play', 'pause', 'ended', 'timeupdate']) pjs(p, {method: 'addEventListener', value: e, listener: 'sk-' + e}); }
+      else if (d.event === 'timeupdate') p.time(v.seconds); else { const n = {play: p.s === 1 ? 1 : 3, pause: 2, ended: 0}[d.event]; if (n != null) p.set(n); }
+    },
+    do: {play: p => pjs(p, {method: 'play'}), pause: p => pjs(p, {method: 'pause'}), seek: (p, t) => pjs(p, {method: 'setCurrentTime', value: t}), mute: (p, m) => pjs(p, {method: m ? 'mute' : 'unmute'})}},
+  fb: {name: 'Facebook', make(p, host){
+      const id = host.id = 'skfb' + ++extN; p.f = host; host.className = 'fb-video';
+      Object.assign(host.dataset, {href: p.l.key, width: '640', autoplay: 'false', controls: 'true', allowfullscreen: 'true'});
+      (fbSdk = fbSdk || new Promise((yes, no) => {
+        window.fbAsyncInit = () => { FB.init({xfbml: false, version: 'v21.0'}); yes(); };
+        const sc = document.createElement('script'); sc.src = 'https://connect.facebook.net/en_US/sdk.js'; sc.onerror = () => { fbSdk = null; sc.remove(); no(); }; document.head.appendChild(sc);
+      })).then(() => {
+        if (p.dead) return;
+        FB.Event.subscribe('xfbml.ready', m => {
+          if (m.type !== 'video' || m.id !== id || p.dead) return; const v = p.v = m.instance;
+          for (const [e, n] of [['startedPlaying', 1], ['paused', 2], ['finishedPlaying', 0], ['startedBuffering', 3], ['finishedBuffering', 1]]) v.subscribe(e, () => p.set(n));
+          v.subscribe('error', () => p.ev.onError && p.ev.onError({data: 0})); p.poll = setInterval(() => p.time(v.getCurrentPosition()), 250); p.ready();
+        });
+        FB.XFBML.parse(host.parentElement);
+      }, () => p.ev.onError && p.ev.onError({data: 0}));
+    },
+    do: {play: p => p.v.play(), pause: p => p.v.pause(), seek: (p, t) => p.v.seek(t), mute: (p, m) => m ? p.v.mute() : p.v.unmute()}},
+  /* a plain video file: one hidden <video>, painted into both eyes, so they can never differ */
+  file: {name: 'Video file', make(p, host){
+      const c = p.f = document.createElement('canvas'), x = c.getContext('2d'), v = p.v = document.createElement('video'); c.width = 1280; c.height = 720; host.replaceWith(c);
+      v.playsInline = true; v.muted = true; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.style.cssText = castV.style.cssText; document.body.appendChild(v);
+      const paint = () => {
+        if (p.dead) return;
+        if (v.readyState >= 2 && !vid.element.hidden){
+          const k = Math.min(1280 / v.videoWidth, 720 / v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k; x.fillStyle = '#000'; x.fillRect(0, 0, 1280, 720); x.drawImage(v, (1280 - w) / 2, (720 - h) / 2, w, h);
+          if (p.x2) p.x2.drawImage(c, 0, 0);
+        }
+        requestAnimationFrame(paint);
+      };
+      v.onloadeddata = () => { if (p.ready()) paint(); }; v.onplaying = () => p.set(1); v.onpause = () => p.set(v.ended ? 0 : 2); v.onwaiting = () => p.set(3); v.onended = () => p.set(0);
+      v.onerror = () => !p.dead && p.ev.onError && p.ev.onError({data: 0});
+      if (!/\.m3u8$/i.test(new URL(p.l.id).pathname) || v.canPlayType('application/vnd.apple.mpegurl')){ v.src = p.l.id; v.load(); }
+      else loadScript('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.light.min.js').then(() => { if (p.dead) return; p.hls = new Hls(); p.hls.on(Hls.Events.ERROR, (_, e) => e.fatal && v.onerror()); p.hls.loadSource(p.l.id); p.hls.attachMedia(v); }, () => v.onerror());
+    },
+    do: {play: p => p.v.play().catch(e => e.name === 'NotAllowedError' && p.ev.onAutoplayBlocked && p.ev.onAutoplayBlocked()), pause: p => p.v.pause(), seek: (p, t) => { p.v.currentTime = t; }, mute: (p, m) => { p.v.muted = m; if (!m) p.v.volume = 1; }}},
+  page: {name: 'Web page', src: l => l.src}
+};
+/* any of those players, with the same names as YouTube's, so the rest of the page needs only one way to talk to a video */
+class Ext {
+  constructor(host, l, ev){
+    const d = this.d = SITE[l.k]; Object.assign(this, {l, ev, s: -1, t: 0, at: 0, m: true, live: !!l.live, slow: true});    // slow: cannot play a bit faster or slower
+    if (d.make) return void d.make(this, host);
+    const f = this.f = document.createElement('iframe'); f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.src = d.src(l); host.replaceWith(f);
+    if (!d.on){ f.onload = () => this.ready(); return; }
+    addEventListener('message', this.hear = e => { if (e.source !== f.contentWindow) return; let x = e.data; if (typeof x === 'string') try { x = JSON.parse(x); } catch { return; } if (x && typeof x === 'object') d.on(this, x); });
+    if (d.hello) this.poll = setInterval(() => this.up ? clearInterval(this.poll) : d.hello(this), 500);
+  }
+  post(m){ if (this.f.contentWindow) this.f.contentWindow.postMessage(m, new URL(this.f.src).origin); }
+  ready(){ if (this.up || this.dead) return false; this.up = true; setTimeout(() => !this.dead && this.ev.onReady({target: this})); return true; }
+  order(k, a){ if (this.up && !this.dead && this.d.do) this.d.do[k](this, a); }
+  time(t){ if (typeof t !== 'number') return; const on = this.s === 3 && t > this.t + .01; this.t = t; this.at = performance.now(); if (on) this.set(1); }
+  set(s){
+    if (s === this.s || this.dead || (s === 2 && this.s === -1)) return; this.t = this.getCurrentTime(); this.at = performance.now(); this.s = s;
+    if (s === 1 && !this.want && this.l.k === 'tiktok' && !this.ran) this.order('pause'); if (s === 1) this.ran = true;
+    this.ev.onStateChange && this.ev.onStateChange({data: s, target: this});
+  }
+  getPlayerState(){ return this.s; }
+  getCurrentTime(){ return this.v && this.l.k === 'file' ? this.v.currentTime : this.t + (this.s === 1 ? Math.min(2, (performance.now() - this.at) / 1000) : 0); }
+  playVideo(){ this.want = true; this.order('play'); } pauseVideo(){ this.want = false; this.order('pause'); }
+  seekTo(t){ if (this.live) return; this.t = t; this.at = performance.now(); this.order('seek', t); }
+  mute(){ this.m = true; this.order('mute', true); } unMute(){ this.m = false; this.order('mute', false); } isMuted(){ return this.m; }
+  setVolume(){} getPlaybackRate(){ return 1; } setPlaybackRate(){} getIframe(){ return this.f; }
+  destroy(){ this.dead = true; removeEventListener('message', this.hear); clearInterval(this.poll); if (this.hls) this.hls.destroy(); if (this.l.k === 'file'){ this.v.pause(); this.v.removeAttribute('src'); this.v.load(); this.v.remove(); } this.f.remove(); }
+}
+
+/* ---------- the player in the video window ----------
+   Phones only start sound after a real finger touch; pinching or looking does not count. So: the player loads behind the
+   start screen, the tap on Start "unlocks" it, and if the phone still says no we play muted and ask for one tap. */
+let ytApi = null, ytP = null, ytL = null, ytReady = false, ytId = '', ytState = -1, muted = true, wantPlay = false, needTap = '', watchT = 0, mutedT = 0, soundNext = false, loadT = 0, loadN = 0, lastYT = 'aqz-KE-bpKQ';
 function ytLoadApi(){
   return ytApi = ytApi || new Promise((ok, no) => {
     window.onYouTubeIframeAPIReady = () => ok(window.YT);
@@ -729,47 +891,69 @@ function ytLoadApi(){
   });
 }
 const ytVars = () => ({playsinline: 1, rel: 0, mute: 1, ...(/^http/.test(location.origin) ? {origin: location.origin} : {})});
+async function makePlayer(host, l, events){
+  if (l.k !== 'yt') return new Ext(host, l, events);
+  const YT = await ytLoadApi(); return new YT.Player(host, {width: '100%', height: '100%', videoId: l.id, playerVars: ytVars(), events});
+}
 async function ytCreate(){
-  const id = ytId; let YT;
-  try { YT = await ytLoadApi(); } catch { ytP = null; return toast('YouTube could not load. Check your internet or ad blocker, then press Play again'); }
-  ytP = new YT.Player(q(vid, '.ytHost'), {width: '100%', height: '100%', videoId: id, playerVars: ytVars(), events: {
+  const l = ytL, box = q(vid, '.ytBox'), me = ytP = {}; let p;       // {} = loading
+  box.innerHTML = '<div class="ytHost"></div>'; box.classList.toggle('basic', !!l.basic); muted = true;
+  setTimeout(() => { if ((ytP === me || ytP === p) && !ytReady && wantPlay) toast(l.name + ' is not answering. Check your internet or ad blocker', 5000); }, 15000);
+  try { p = await makePlayer(box.firstChild, l, {
     onReady: () => {
-      ytReady = true; ytP.mute();
-      if (ytId !== id) loadYT(ytId, wantPlay);
-      if (soundNext) ytSound(true); else if (wantPlay && ytId === id) ytPlay();
+      if (ytP !== p) return; ytReady = true; ytP.mute(); fitPlayers();
+      if (ytId !== l.key) loadYT(ytId, wantPlay);
+      if (soundNext) ytSound(true); else if (wantPlay && ytId === l.key) bothPlay(performance.now() + 2500);
     },
     onStateChange: e => {
-      ytState = e.data;
+      if (ytP !== p) return; ytState = e.data;
       if (ytState === 1){ clearTimeout(watchT); watchT = 0; ytSkip = 0; if (needTap === 'play') needTap = ''; }
       if (ytState === 0 || (ytState === 2 && !watchT)) wantPlay = false;
       else if (ytState === 2) setTimeout(() => { if (wantPlay && ytState === 2) ytBlocked(); }, 400);   // paused right after we asked for sound: that was the phone, not you
       syncBtns(); ytFollow();
     },
-    onError: e => { clearTimeout(watchT); watchT = 0; if (ytSkip-- > 0) return ytStep(ytDir, true); wantPlay = false; toast(YT_ERR[e.data] || 'YouTube could not play that video', 5000); },
-    onAutoplayBlocked: () => ytBlocked()
-  }});
+    onError: e => {
+      if (p && ytP !== p) return; clearTimeout(watchT); watchT = 0; if (l.k === 'yt' && ytSkip-- > 0) return ytStep(ytDir, true); wantPlay = false;
+      toast(l.k === 'yt' ? YT_ERR[e.data] || 'YouTube could not play that video' : l.k === 'file' ? 'That video file could not be opened' : `${l.name} could not play that video. It may be private`, 5000);
+    },
+    onAutoplayBlocked: () => { if (ytP === p) ytBlocked(); }
+  }); } catch { if (ytP === me) ytP = null; return toast('YouTube could not load. Check your internet or ad blocker, then press Play again'); }
+  if (ytP !== me) return p.destroy();                 // you picked something else in the meantime
+  ytP = p; if (ytR && ytR.file) p.x2 = ytR.file;
 }
-/* Next / Prev: YouTube has no "next" for a single video, so we keep a list: every link you played, then some free films */
+function ytDrop(){ ytRightOff(); const p = ytP; ytP = null; ytReady = false; if (p && p.destroy) p.destroy(); q(vid, '.ytBox').innerHTML = ''; }
+/* Next / Prev: there is no "next" for a single video, so we keep a list: every link you played, then some free films */
 const YT_FILMS = ['aqz-KE-bpKQ', 'eRsGyueVLvQ', 'R6MlUcmOul8', 'WhWc3b3KhnY', 'mN0zPOpADL4', 'Y-rmzh0PI3c', 'SkVqJ1SGeL0', 'PVGeM40dABA', 'UXqq0ZvbOnk', 'TLkA0RELQ1g'];
-let ytList = [], ytSkip = 0, ytDir = 1; try { ytList = (JSON.parse(localStorage.getItem('skv-ytlist')) || []).filter(x => /^[\w-]{11}$/.test(x)); } catch {}
+let ytList = [], ytSkip = 0, ytDir = 1; try { ytList = (JSON.parse(localStorage.getItem('skv-ytlist')) || []).filter(x => { const l = linkOf(x, true); return l && l.key; }); } catch {}
+lastYT = ytList.filter(x => x.length === 11).pop() || lastYT;
 function ytStep(d, again){
   const l = [...ytList, ...YT_FILMS], i = l.indexOf(ytId); if (!again) ytSkip = 4; ytDir = d;
   loadYT(l[((i < 0 && d < 0 ? 0 : i) + d + l.length) % l.length]); toast(d > 0 ? 'Next video' : 'Previous video', 1500);
 }
-function loadYT(id, play = true){
-  if (!YT_FILMS.includes(id) && !ytList.includes(id)){ ytList = [...ytList, id].slice(-30); try { localStorage.setItem('skv-ytlist', JSON.stringify(ytList)); } catch {} }
-  ytId = id; wantPlay = play; ytState = -1; syncBtns();
-  if (!ytP){ ytP = {}; ytCreate(); }        // {} = loading
-  else if (ytReady){ if (play){ ytP.loadVideoById(id); ytWatch(); } else ytP.cueVideoById(id); }
+/* x = a YouTube id, any link, or what linkOf() made of it */
+function loadYT(x, play = true){
+  const l = typeof x === 'string' ? linkOf(x, true) : x; if (!l || !l.key || l.k === 'short') return;
+  if (!YT_FILMS.includes(l.key) && !ytList.includes(l.key)){ ytList = [...ytList, l.key].slice(-30); try { localStorage.setItem('skv-ytlist', JSON.stringify(ytList)); } catch {} }
+  const other = ytP && !(l.k === 'yt' && ytL.k === 'yt'), eye = !!ytR; if (other) ytDrop();
+  ytL = l; ytId = l.key; if (l.k === 'yt') lastYT = l.id; wantPlay = play && !l.basic; ytState = -1; loadT = 0; syncBtns();
+  if (!ytP){ ytCreate(); if (other && eye) ytRightOn(); }
+  else if (ytReady){ if (play){ ytP.loadVideoById(l.id); ytWatch(); } else ytP.cueVideoById(l.id); }
 }
+/* a closed player only listens to a finger inside it */
+function byHand(){ if (vr.on) toast(`${ytL.name}: tap the video in the left eye with your finger`, 5000); else { flatOn(vid); toast('Tap play inside the video with your finger', 5000); } }
 function ytPlay(){
+  if (ytL && ytL.basic) return byHand();
   wantPlay = true;
   if (!ytP) return loadYT(ytId);
-  if (!ytReady) return toast('YouTube is still loading…');
+  if (!ytReady) return toast(ytL.name + ' is still loading…');
   ytP.playVideo(); ytWatch();
+  const r = ytR; if (r && r.ready && r.id === ytId && !r.wait && r.p.getPlayerState() !== 1 && Math.abs(r.p.getCurrentTime() - ytP.getCurrentTime()) < .4){ r.playT = ytL.k === 'yt' || ytState === 2 ? performance.now() : 0; r.from = r.p.getCurrentTime(); r.tryT = performance.now() + 2500; r.p.playVideo(); }     // both eyes at the same moment
 }
-function ytWatch(){ clearTimeout(watchT); watchT = setTimeout(() => { watchT = 0; if (wantPlay && ![0, 1, 3].includes(ytState)) ytBlocked(); }, 3500); }
+/* a new player: give the right eye's one a moment to load too, then start them together */
+function bothPlay(until){ if (!wantPlay || !ytReady) return; if (vr.on && ytR && !ytR.ready && !ytR.file && performance.now() < until) setTimeout(bothPlay, 80, until); else ytPlay(); }
+function ytWatch(){ clearTimeout(watchT); watchT = setTimeout(() => { watchT = 0; if (wantPlay && ![0, 1, 3].includes(ytState)) ytBlocked(); }, ytL.k === 'yt' ? 3500 : 6000); }
 function ytSound(on){
+  if (ytL && ytL.basic) return byHand();
   if (!ytReady){ soundNext = on; if (!ytP) ytPlay(); return; }     // do it as soon as the player is there
   soundNext = false;
   muted = !on; mutedT = performance.now(); needTap = '';
@@ -782,70 +966,159 @@ function ytBlocked(){
   if (!muted){ muted = true; mutedT = performance.now(); needTap = 'sound'; ytP.mute(); ytP.playVideo(); syncBtns(); ytWatch(); toast('Tap the screen once for sound', 6000); }
   else { needTap = 'play'; toast('Tap the screen once to start the video', 6000); }
 }
-const ytEyeKick = () => { if (ytR && ytR.ready && wantPlay){ ytR.p.mute(); ytR.p.playVideo(); ytR.tries = 0; } };
+const ytEyeKick = () => { if (ytR && ytR.ready && wantPlay){ ytR.wait = 0; ytR.p.mute(); ytR.p.playVideo(); ytR.tries = 0; } };
 function ytTap(){   // runs inside a real finger tap
-  if (!needTap && ytR && ytR.ready && ytState === 1 && ytR.p.getPlayerState() !== 1) ytEyeKick();
+  if (!needTap && ytR && ytR.ready && !ytR.wait && ytState === 1 && ytR.p.getPlayerState() !== 1) ytEyeKick();
   if (!needTap || !ytReady) return false;
   const n = needTap; needTap = '';
   if (n === 'sound') ytSound(true); else if (n === 'play') ytPlay();
   ytEyeKick(); $('#toast').style.opacity = 0;
   return true;
 }
-const ytSeek = d => { if (ytReady){ ytP.seekTo(Math.max(0, ytP.getCurrentTime() + d), true); if (ytR) ytR.gaps = []; } };
+function ytSeek(d){
+  if (ytL.basic) return byHand(); if (!ytReady) return; if (ytL.live) return toast('This is live, there is nothing to skip');
+  const t = Math.max(0, ytP.getCurrentTime() + d); ytP.seekTo(t, true);
+  if (ytR && ytR.ready) ytState === 1 ? eyeAhead(ytR, t + 1.5) : (ytR.p.seekTo(t, true), ytR.hold = performance.now() + 1000);     // the right eye goes there at the same time
+}
 setInterval(() => { if (ytReady && !needTap && performance.now() - mutedT > 1500 && ytP.isMuted() !== muted){ muted = ytP.isMuted(); syncBtns(); } }, 700);   // changed on the video itself
-function syncBtns(){ q(vid, '.playB').textContent = ytState === 1 ? 'Pause' : 'Play'; q(vid, '.muteB').textContent = muted ? 'Sound on' : 'Mute'; }
+function syncBtns(){ q(vid, '.playB').textContent = ytState === 1 || (ytState === 3 && wantPlay) ? 'Pause' : 'Play'; q(vid, '.muteB').textContent = muted ? 'Sound on' : 'Mute'; }
+/* stuck on the loading circle: ask again, then load it afresh at the same spot */
+setInterval(() => {
+  if (!ytReady || !wantPlay || ytState !== 3){ loadT = 0; loadN = 0; return; }
+  const now = performance.now(); loadT = loadT || now; if (now - loadT < [6000, 16000, 1e9][loadN]) return;
+  const t = ytP.getCurrentTime(); toast('Still loading. Your internet looks slow', 3000);
+  if (loadN++ && ytL.k === 'yt') ytP.loadVideoById(ytL.id, t); else { ytP.seekTo(t, true); ytP.playVideo(); }
+}, 500);
 
-/* VR view: a web page may not copy YouTube's picture, so the right eye gets its own muted player that follows the left one */
-let ytR = null;
+/* iPhones held sideways: YouTube moves its picture right by the width of the notch (47 px on many of them). That gives a black strip on
+   the left and cuts the picture off on the right, so make the player that much wider and let the window cut the extra part off.
+   In VR the player is also laid out smaller and scaled up: YouTube then sends a smaller picture, and two of those load much faster. */
+const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding-left:env(safe-area-inset-left)'; document.body.appendChild(probe);
+let edge = 0; try { edge = +localStorage.getItem('skv-edge') || 0; } catch {}
+const VP = document.querySelector('meta[name=viewport]'), setVP = () => { VP.content = `width=device-width,initial-scale=1,${edge === 1 ? '' : 'viewport-fit=cover,'}user-scalable=no`; }; if (edge) setVP();
+function fitPlayers(){
+  const box = q(vid, '.ytBox'), w = box.offsetWidth, h = box.offsetHeight; if (!w) return;
+  const n = ytL && ytL.k === 'yt' && edge < 2 ? parseFloat(getComputedStyle(probe).paddingLeft) || 0 : 0, k = vr.on && !(ytL && ytL.k === 'file') ? .62 : 1, id = [n, k, w, h].join();
+  for (const p of [ytP, ytR && ytR.p]){
+    const f = p && p.getIframe && p.getIframe(); if (!f || !f.parentElement || f._fit === id) continue; f._fit = id;
+    f.parentElement.classList.toggle('clip', n > 0);
+    Object.assign(f.style, {position: 'absolute', left: (-2 * n / k).toFixed(2) + 'px', top: 0, width: (w * k + 2 * n).toFixed(1) + 'px', height: (h * k).toFixed(1) + 'px', transform: k === 1 ? '' : `scale(${1 / k})`, transformOrigin: '0 0'});
+  }
+}
+setInterval(fitPlayers, 400);
+function edgeNext(){
+  edge = (edge + 1) % 3; try { localStorage.setItem('skv-edge', edge); } catch {} setVP(); setTimeout(() => { resize(); fitPlayers(); }, 400);
+  toast(['Video edge fix: A', 'Video edge fix: B', 'Video edge fix: off'][edge] + '. Press again if there is still a black strip', 5000);
+}
+
+/* VR view: a web page may not copy another site's picture, so the right eye gets its own muted player that follows the left one.
+   Rule: never show two different pictures. While the right eye is not at the same spot, it is dark, which is easy to look at. */
+let ytR = null, eyeLag = .2;                          // eyeLag: how long this phone takes from play() to a moving picture
 async function ytRightOn(){
-  if (ytR || !vid.mirror) return;
-  const box = vid.mirror.querySelector('.ytBox'); box.innerHTML = '<div></div><div class="ytCover" hidden>Starting this eye…</div>';
-  const me = ytR = {p: null, ready: false, id: ytId, gaps: [], hold: 0, tries: 0, tryT: 0, badT: 0, cover: box.lastChild};
-  let YT; try { YT = await ytLoadApi(); } catch { if (ytR === me) ytR = null; return; }
-  if (ytR !== me) return;
-  me.p = new YT.Player(box.firstChild, {width: '100%', height: '100%', videoId: me.id, playerVars: ytVars(), events: {
-    onReady: () => { me.ready = true; me.p.mute(); ytFollow(); }, onStateChange: () => ytFollow()}});
+  if (ytR || !vid.mirror || !ytL) return;
+  const box = vid.mirror.querySelector('.ytBox'), l = ytL; box.innerHTML = '<div></div><div class="ytCover" hidden></div>';
+  const me = ytR = {p: null, ready: false, id: ytId, gaps: [], hold: 0, tries: 0, tryT: 0, badT: 0, cover: box.lastChild, wait: 0, lead: 1.2, offT: 0, okT: 0, pauseT: 0, lateT: 0};
+  if (l.k === 'file'){ const c = document.createElement('canvas'); c.width = 1280; c.height = 720; box.firstChild.replaceWith(c); me.file = c.getContext('2d'); if (ytP) ytP.x2 = me.file; return; }
+  if (l.basic){ me.cover.hidden = false; me.cover.textContent = `${l.name} only plays in the left eye`; return; }
+  let p; try { p = await makePlayer(box.firstChild, l, {onReady: () => { if (ytR !== me) return; me.ready = true; me.p.mute(); fitPlayers(); ytFollow(); }, onStateChange: () => ytR === me && ytFollow()}); } catch { if (ytR === me) ytR = null; return; }
+  if (ytR !== me) return p.destroy(); me.p = p;
 }
-/* after a change of place or a turn of the phone: let both players measure themselves again */
-function ytNudge(){
-  for (const p of [ytP, ytR && ytR.p]){ const f = p && p.getIframe && p.getIframe(); if (!f) continue; f.style.height = 'calc(100% - 2px)'; setTimeout(() => { f.style.height = ''; }, 300); }
+function ytRightOff(){ const r = ytR; ytR = null; if (ytP) ytP.x2 = null; if (r && r.p && r.p.destroy) r.p.destroy(); if (vid.mirror) vid.mirror.querySelector('.ytBox').innerHTML = ''; }
+/* send the right eye to a spot a little further on, let it load there, and start it the moment the left eye arrives */
+function eyeAhead(r, t){
+  const now = performance.now(); r.wait = t; r.gaps = []; r.fresh = true; r.hold = now + 700; r.pauseT = now + 500; r.p.pauseVideo(); r.p.seekTo(t, true);
 }
-function ytRightOff(){ const r = ytR; ytR = null; if (r && r.p && r.p.destroy) r.p.destroy(); }
 function ytFollow(){
-  const r = ytR; if (!r || !r.ready || !ytReady) return;
-  const now = performance.now(), a = ytP.getPlayerState(), b = r.p.getPlayerState();
-  if (r.id !== ytId){ r.id = ytId; r.gaps = []; r.hold = now + 1500; r.tryT = now + 2500; r.badT = r.tries = 0; r.p.mute(); r.p.loadVideoById(ytId, ytP.getCurrentTime()); return; }
+  const r = ytR; if (!r || !r.ready || !ytReady || !ytP.getPlayerState) return;
+  const now = performance.now(), sa = ytP.getPlayerState(), a = sa !== 1 && sa !== 0 && wantPlay && watchT ? 3 : sa, b = r.p.getPlayerState(), left = ytP.getCurrentTime();
+  if (r.id !== ytId){ Object.assign(r, {id: ytId, gaps: [], hold: now + 1500, tryT: now + 2500, badT: 0, tries: 0, wait: 0}); r.p.mute(); wantPlay ? r.p.loadVideoById(ytL.id, left) : r.p.cueVideoById(ytL.id, left); return; }
   if (!r.p.isMuted()) r.p.mute();
-  if (a === 1 && b !== 1){
-    r.gaps = []; r.badT = r.badT || now; r.cover.hidden = now - r.badT < 900;             // a dark right eye is easy to look at, two different pictures are not
+  const gap = ytL.live ? 0 : r.p.getCurrentTime() - left, same = Math.abs(gap) < .4 && (a === 1 ? b === 1 : a === 3 || b !== 3);      // gap > 0: right eye is ahead
+  if (same){ r.offT = 0; r.okT = r.okT || now; if (now - r.okT > 150) r.cover.hidden = true; }
+  else { r.okT = 0; r.offT = r.offT || now; if (now - r.offT > 300){ r.cover.hidden = false; const t = needTap === 'eye' ? 'Tap the screen once' : 'One moment…'; if (r.cover.textContent !== t) r.cover.textContent = t; } }
+  if (a === 3){                                                                             // the left eye is loading (or was just told to play): wait for it
+    r.lateT = b === 1 ? r.lateT || now : 0;
+    if (b === 1 && now - r.lateT > 200 && now > r.pauseT){ r.pauseT = now + 800; r.wait = r.p.getCurrentTime() || .001; r.hold = now; r.p.pauseVideo(); }
+    else if (sa === 3 && b === 2 && r.wait && !r.still && now - r.pauseT > 0 && Math.abs(gap) > .1){ r.still = true; r.p.seekTo(left, true); r.wait = left || .001; }      // a long wait: show the very same frame meanwhile
+    return;
+  }
+  r.lateT = 0; r.still = false;
+  if (a !== 1){
+    r.wait = r.badT = r.tries = 0; r.gaps = [];
+    if (b === 1 || b === 3){ if (now > r.pauseT){ r.pauseT = now + 800; r.p.pauseVideo(); } }
+    else if (a === 2 && (b === 2 || b === 0) && Math.abs(gap) > .04 && now > r.hold){ r.hold = now + 1000; r.p.seekTo(left, true); }
+    return;
+  }
+  if (r.wait){
+    if (now < r.hold){ if (b === 1 && now > r.pauseT){ r.pauseT = now + 400; r.p.pauseVideo(); } return; }
+    const at = r.p.getCurrentTime(), to = (b === 2 && Math.abs(at - r.wait) < 1.5 ? at : r.wait) - left;
+    if (to > eyeLag && to < 12){ if (b === 1 && now > r.pauseT){ r.pauseT = now + 400; r.p.pauseVideo(); } else if (to - eyeLag < .2) setTimeout(() => { if (ytR === r && r.wait) go(); }, (to - eyeLag) * 1000); return; }
+    return go();
+  }
+  function go(){ r.playT = performance.now(); r.from = r.p.getCurrentTime(); r.wait = 0; r.gaps = []; r.hold = performance.now() + 600; r.tryT = performance.now() + 1300; r.p.playVideo(); }
+  if (b !== 1){
+    r.gaps = []; r.badT = r.badT || now;
     if (now > r.tryT && (b !== 3 || now - r.badT > 8000)){                                 // not faster: every new play() restarts the loading
       r.tryT = now + 1300; r.p.playVideo();
       if (++r.tries >= 3 && !needTap){ needTap = 'eye'; toast('Tap the screen once to start both eyes', 8000); }
     }
     return;
   }
-  r.badT = r.tries = 0; r.cover.hidden = true; if (needTap === 'eye'){ needTap = ''; $('#toast').style.opacity = 0; }
-  if ((a === 2 || a === 0) && (b === 1 || b === 3)){ r.p.pauseVideo(); r.gaps = []; return; }
-  if (now < r.hold) return;
-  const gap = r.p.getCurrentTime() - ytP.getCurrentTime();      // > 0: right eye is ahead
-  if (a === 2 && b === 2){ if (Math.abs(gap) > .04){ r.hold = now + 1000; r.p.seekTo(ytP.getCurrentTime(), true); } return; }
-  if (a !== 1) return;
-  r.gaps.push(gap); if (r.gaps.length < 5) return;
-  const g = r.gaps.sort((x, y) => x - y)[2]; r.gaps = [];
-  if (Math.abs(g) < .05) return;
-  const rate = ytP.getPlaybackRate();
-  if (Math.abs(g) > 2 || rate !== 1){ r.p.setPlaybackRate(rate); r.p.seekTo(ytP.getCurrentTime() + .4, true); r.hold = now + 2500; return; }
-  // small gap: run a bit faster or slower for a moment. No re-buffering, and nobody hears it because this player is muted
+  if (r.playT){ const s = (now - r.playT) / 1000 - Math.max(0, r.p.getCurrentTime() - r.from); r.playT = 0; if (s > 0 && s < 2){ eyeLag = s; r.fresh = false; } }     // minus what it already played: some players report late
+  r.badT = r.tries = 0; if (needTap === 'eye'){ needTap = ''; $('#toast').style.opacity = 0; }
+  if (ytL.live || now < r.hold) return;
+  r.gaps.push(gap); if (r.gaps.length < 4) return;
+  const g = r.gaps.sort((x, y) => x - y)[1] / 2 + r.gaps[2] / 2, rate = ytP.getPlaybackRate(); r.gaps = [];
+  if (r.fresh){ r.fresh = false; if (Math.abs(g) < 1.5) eyeLag = THREE.MathUtils.clamp(eyeLag - g * .8, 0, 1.5); }          // learn how long this phone takes to start a video
+  if (Math.abs(g) < (r.p.slow ? Math.min(.35, .1 * r.lead) : .05)){          // each new attempt accepts a bit more, so it cannot go on for ever
+    r.lead = 1.2; return; }
+  if (g > .4 && g < 8){ r.wait = left + g; r.fresh = true; r.hold = now + 150; r.pauseT = now + 500; r.p.pauseVideo(); return; }         // ahead: just wait there
+  if (Math.abs(g) > .4 || r.p.slow || rate !== 1){ if (rate !== r.p.getPlaybackRate()) r.p.setPlaybackRate(rate); eyeAhead(r, left + r.lead + eyeLag); r.lead = Math.min(8, r.lead * 1.6); return; }
+  // small gap: run a bit faster or slower for a moment. No loading, and nobody hears it because this player is muted
   const ms = Math.abs(g) / .25 * 1000; r.hold = now + ms + 600;
   r.p.setPlaybackRate(g > 0 ? .75 : 1.25); setTimeout(() => { if (ytR === r) r.p.setPlaybackRate(1); }, ms);
 }
 setInterval(ytFollow, 200);
 
-function parseId(s){
-  s = (s || '').trim();
-  const m = s.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);
-  return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : null);
+/* ---------- "Paste link" ---------- */
+let openFirst = false;                                // a link was given on the start screen
+const sheet = $('#sheet');
+/* text you pasted -> what to play. Share links from apps (vm.tiktok.com, fb.watch...) say where they lead only when opened, api/link.js looks that up */
+async function findVideo(text, say){
+  let l = linkOf(text); if (!l){ say('That does not look like a link. Copy the link of a video first'); return null; }
+  if (l.k === 'short'){
+    say('Finding the video…');
+    try { const r = await fetch('/api/link?u=' + encodeURIComponent(l.key)); if (!r.ok) throw 0; l = linkOf((await r.json()).url, true); } catch { l = null; }
+    if (!l || !l.key || l.k === 'short'){ say(l && l.err || 'That is a shortened link. Open it in Safari, then copy the address you see there'); return null; }
+  }
+  if (l.err){ say(l.err); return null; }
+  return l;
 }
+function linkSheet(on){
+  sheet.hidden = !on; if (!on) return document.activeElement && document.activeElement.blur();
+  hideRing(); toggleMenu(false); setHover(null); setAim(null); $('#linkMsg').textContent = vr.on ? 'Take the phone out of the headset for a moment' : ''; $('#link').value = '';
+  const old = $('#linkOld'); old.innerHTML = '';
+  for (const key of ytList.slice(-4).reverse()){
+    const l = linkOf(key, true), b = document.createElement('button'); b.type = 'button'; b.textContent = l.k === 'yt' ? 'YouTube ' + l.id : (l.name + ' ' + key.replace(/^https:\/\/(www\.)?[^/]+/, '')).slice(0, 34); b.onclick = () => playLink(key); old.append(b);
+  }
+}
+async function playLink(text){
+  const l = await findVideo(text, t => { $('#linkMsg').textContent = t; }); if (!l) return;
+  const same = ytReady && l.k === 'yt' && ytL.k === 'yt'; linkSheet(false); vid.userData.resume = false; loadYT(l); front(vid);
+  if (l.basic) return byHand();
+  if (same && muted) ytSound(true); else if (!same){ needTap = 'sound'; toast('Tap the screen once for sound', 8000); } else toast('Playing');
+}
+$('#linkForm').addEventListener('submit', e => { e.preventDefault(); playLink($('#link').value); });
+$('#linkGo').addEventListener('click', e => { e.preventDefault(); playLink($('#link').value); });
+$('#linkClose').addEventListener('click', () => linkSheet(false));
+$('#linkPaste').addEventListener('click', async () => {
+  try { const t = await navigator.clipboard.readText(); if (!t.trim()) throw 0; $('#link').value = t.trim(); playLink(t); }
+  catch { $('#link').focus(); $('#linkMsg').textContent = 'Hold your finger on the box above, then choose Paste'; }
+});
+let firstT = 0; $('#startLink').addEventListener('input', e => {
+  clearTimeout(firstT); const v = e.target.value; if (!v.trim()){ openFirst = false; $('#st').textContent = ''; return; }
+  firstT = setTimeout(async () => { const say = t => { $('#st').textContent = t; }, l = await findVideo(v, say); if (!l || !$('#start')) return; openFirst = true; loadYT(l, false); say(`${l.name} video ready. Now tap Start`); }, 350);
+});
 
 /* ---------- space world ---------- */
 let world = 'room', showSkel = true;
@@ -1033,15 +1306,15 @@ const menu = $('#menu');
 /* palm launcher: open palm -> app ring around your hand */
 const APPS = [
   ['VR', 'VR', '#0a7ea4', 'vr'],
-  ['YouTube', '▶', '#ff2d2d', 'ytHere'], ['Browser', '🌐', '#3d7cff', 'webHere'], ['Spotify', '♫', '#1db954', 'spotify'],
+  ['YouTube', '▶', '#ff2d2d', 'ytHere'], ['Paste link', '🔗', '#7a5cff', 'link'], ['Browser', '🌐', '#3d7cff', 'webHere'], ['Spotify', '♫', '#1db954', 'spotify'],
   ['Maps', '📍', '#34a853', 'maps'], ['Keyboard', '⌨', '#6c7385', 'kb'], ['Draw', '✎', '#ff4f9a', 'draw'],
   ['Pop game', '🎈', '#ffb020', 'game'], ['3D', '🧊', '#14b8d6', 'obj'], ['Space', '✦', '#6b4cff', 'worldT'],
   ['Weather', '☀', '#f5a623', 'wxHere'], ['Instagram', '◎', '#d62976', 'ext', 'https://instagram.com'],
   ['X', '𝕏', '#222', 'ext', 'https://x.com'], ['Stocks', '📈', '#0f9d58', 'stHere'], ['Netflix', 'N', '#e50914', 'ext', 'https://www.netflix.com'], ['Snapshot', '📸', '#ff7a1a', 'snap'], ['PS5', '🎮', '#2f5bd3', 'psHere'], ['Settings', '⚙', '#555b6e', 'menu']
 ];
 const ringEl = $('#ring');
-/* normal view: a ring around your hand. VR: the Home view, rows of 4-5-4 apps and a small dock */
-const HOME = {}; [['ytHere', 'webHere', 'spotify', 'maps'], ['stHere', 'psHere', 'wxHere', 'kb', 'draw'], ['game', 'obj', 'worldT', 'menu'], ['snap', 'ringClose', 'vr']]
+/* normal view: a ring around your hand. VR: the Home view, rows of 5-5-4 apps and a small dock */
+const HOME = {}; [['ytHere', 'link', 'webHere', 'spotify', 'maps'], ['stHere', 'psHere', 'wxHere', 'kb', 'draw'], ['game', 'obj', 'worldT', 'menu'], ['snap', 'ringClose', 'vr']]
   .forEach((r, j) => r.forEach((a, i) => { HOME[a] = [(i - (r.length - 1) / 2) * (j < 3 ? 112 : 96), [-116, 0, 116, 226][j]]; }));
 const appBtn = (n, ic, c, a, u, x, y, i) => {
   const h = HOME[a], dock = h && h[1] > 200;
@@ -1066,7 +1339,7 @@ let toastT;
 function toast(t, ms = 2200){ const el = $('#toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, ms); }
 const acts = {
   menu: () => toggleMenu(), close: () => toggleMenu(false),
-  play: () => { if (ytState === 1){ wantPlay = false; ytP.pauseVideo(); } else ytPlay(); },
+  play: () => { if (ytL.basic) byHand(); else if (ytState === 1 || (ytState === 3 && wantPlay)){ wantPlay = false; ytP.pauseVideo(); } else ytPlay(); },
   back: () => ytSeek(-10), fwd: () => ytSeek(10), ytPrev: () => ytStep(-1), ytNext: () => ytStep(1),
   mute: () => ytSound(muted),
   vr: () => vr.on ? exitVR() : enterVR(), apps: () => home(),
@@ -1080,7 +1353,7 @@ const acts = {
   wBack: () => { if (webHist.length > 1){ webHist.pop(); openWeb(webHist[webHist.length - 1], false); } else toast('Nothing to go back to'); },
   wReload: () => { const f = q(web, '.wf'); if (!blank(f)) f.src = f.getAttribute('src'); },
   wClose: () => closeScreen(web),
-  ytHere: () => { front(vid); if (vr.on){ setTimeout(ytNudge, 700); if (ytState !== 1) muted ? ytSound(true) : ytPlay(); } }, webHere: () => { if (!webHist.length) openWeb('https://en.m.wikipedia.org/wiki/Main_Page'); front(web); },
+  ytHere: () => { if (ytL.k !== 'yt') loadYT(lastYT, false); front(vid); if (vr.on && ytState !== 1) muted ? ytSound(true) : ytPlay(); }, webHere: () => { if (!webHist.length) openWeb('https://en.m.wikipedia.org/wiki/Main_Page'); front(web); },
   spotify: () => { front(sp); if (!vr.on) toast('First time: press 👆 Touch, then tap Spotify\'s play button with your finger'); },
   spToggle: () => spCtl ? spCtl.togglePlay() : toast('Spotify is still loading'),
   spBack: () => spCtl && spCtl.seek(Math.max(0, spPos - 15)), spFwd: () => spCtl && spCtl.seek(spPos + 15),
@@ -1093,7 +1366,7 @@ const acts = {
   key: e => { kText += e.dataset.k; kShow(); }, bksp: () => { kText = kText.slice(0, -1); kShow(); },
   kClear: () => { kText = ''; kShow(); }, kClose: () => { kb.element.hidden = true; },
   kGo: () => { if (!kText.trim()) return toast('Type something first'); openWeb(kText.trim()); front(web); },
-  kYT: () => { const id = parseId(kText); if (!id) return toast('Type or paste a YouTube link first'); loadYT(id); front(vid); },
+  kYT: async () => { const l = await findVideo(kText, t => toast(t, 4000)); if (l){ loadYT(l); front(vid); if (l.basic) byHand(); } },
   ringClose: () => hideRing(),
   psHere: () => { front(ps); if (!castV.srcObject) toast('Open the cast page on your Mac, then Menu → PS5 cast'); },
   psCode: () => { if (vr.on) return toast('Leave VR first to type the code'); toggleMenu(true); $('#castCode').focus(); },
@@ -1117,7 +1390,7 @@ const acts = {
   handsOn: async e => { e.hidden = true; toast('Loading hand tracking…', 6000); try { await loadHands(() => {}); toast('Hand tracking is on'); } catch { e.hidden = false; toast('Hand tracking failed to load'); } },
   skel: e => { showSkel = !showSkel; e.textContent = showSkel ? 'Hide hands' : 'Show hands'; },
   wx: e => { wx.element.hidden = !wx.element.hidden; e.textContent = wx.element.hidden ? 'Show weather' : 'Hide weather'; },
-  load: () => { const id = parseId($('#url').value); if (!id) return toast('That does not look like a YouTube link'); loadYT(id); toggleMenu(false); toast(muted ? 'Playing. Tap 🔊 for sound' : 'Playing'); },
+  link: () => linkSheet(true), edge: () => edgeNext(),
   draw: () => { setMode('draw'); toast('Pinch and move to draw. Hand closer = nearer'); },
   game: () => startGame(),
   obj: () => { addObject(); toggleMenu(false); },
@@ -1145,7 +1418,7 @@ function real(b){                                    // button in the right eye'
 }
 let tap = null, tapT = -1e9;
 document.addEventListener('pointerdown', e => {
-  tap = e.isPrimary ? {b: real(e.target.closest('[data-act]')), el: e.target, x: e.clientX, y: e.clientY, t: performance.now(), need: needTap} : null;
+  tap = e.isPrimary && !e.target.closest('#sheet') ? {b: real(e.target.closest('[data-act]')), el: e.target, x: e.clientX, y: e.clientY, t: performance.now(), need: needTap} : null;
 }, true);
 document.addEventListener('pointercancel', () => { tap = null; });
 function finger(e){
@@ -1203,7 +1476,7 @@ function twoHandScale(span){
 let touchDrag = false;
 document.addEventListener('dblclick', e => { if (vr.on || e.target.closest('[data-act],input,iframe')) return; const p = e.target.closest('.panel'); if (p) focusToggle(p._obj); });
 document.addEventListener('pointerdown', e => {
-  if (vr.on || e.target.closest('[data-act],input,iframe,#menu,.tbar')) return;
+  if (vr.on || e.target.closest('[data-act],input,iframe,#menu,.tbar,#sheet')) return;
   const p = e.target.closest('.panel');
   if (p) startDrag('panel', p._obj, e.clientX, e.clientY);
   else { const o = objAt(e.clientX, e.clientY); if (!o) return; startDrag('obj', o, e.clientX, e.clientY); }
@@ -1325,6 +1598,7 @@ function drawHand(P, size){
 }
 function handle(dt){
   hx.clearRect(0, 0, innerWidth, innerHeight);
+  if (!sheet.hidden){ if (pinching) pinchEnd(); setHover(null); setAim(null); dwellT = 0; return []; }   // typing a link: hands off
   const hd = (res && (res.handednesses || res.handedness)) || [];
   const hands = ((res && res.landmarks) || []).map((lm, i) => {
     const P = lm.map(toScr), n = hd[i] && hd[i][0] && hd[i][0].categoryName;
@@ -1466,7 +1740,8 @@ function enterVR(){
   for (const o of panels) mirror(o.element, o.mirror || copyOf(o), () => !o.element.hidden);
   const c = document.createElement('canvas'); c.width = 1280; c.height = 720; ps.mirror.querySelector('.scr').appendChild(c); castR = c.getContext('2d'); castR.drawImage(castC, 0, 0);
   if (!light) ytRightOn();
-  if (live) front(ps); else home();
+  const first = openFirst; if (live) front(ps); else if (openFirst){ openFirst = false; front(vid); if (ytL.basic) byHand(); else ytPlay(); needTap = needTap || 'sound'; } else home();
+  if (first && !live) return ytL.basic ? 0 : toast('Tap the screen once for sound', 8000);
   toast(!(ori || motionOK) ? 'Motion is off, the view cannot follow your head' : hl ? 'Look at an app, then pinch to open it' : 'Look at an app for a second to open it', 6000);
 }
 function exitVR(){
@@ -1512,45 +1787,63 @@ function fitScreen(o){
 }
 function arrange(){ const m = mainOpen(); if (m) fitScreen(m); for (const o of panels) if (o !== m && !o.element.hidden) fitScreen(o); if (!m && ringOn) ringDir = level(fwd()); }
 /* again once the phone has been turned and slid in */
-matchMedia('(orientation:landscape)').addEventListener('change', e => { if (e.matches) setTimeout(() => { if (vr.on){ resize(); arrange(); ytNudge(); } }, 700); });
-function roomZoom(k){ vr.zoom = THREE.MathUtils.clamp(vr.zoom * k, .7, 2.6); try { localStorage.setItem('skv-vrzoom', vr.zoom.toFixed(3)); } catch {} resize(); }
+matchMedia('(orientation:landscape)').addEventListener('change', e => { if (e.matches) setTimeout(() => { if (vr.on){ resize(); arrange(); } }, 700); });
+function roomZoom(k){ vr.zoom = THREE.MathUtils.clamp(vr.zoom * k, .7, 2.6); try { localStorage.setItem('skv-zoom2', vr.zoom.toFixed(3)); } catch {} resize(); }
 
 /* ---------- camera ----------
-   The normal lens sees about 65 degrees, far less than your eyes do in the headset. The ultra wide one sees about 105, so VR uses that.
-   iPhones offer it as a separate camera (its name depends on the phone's language) or as zoom 0.5; if we pick wrong, Menu has "Change camera". */
-const CAMQ = {width: {ideal: 1280}, height: {ideal: 720}};
-let camWork = Promise.resolve(), camId = ''; try { camId = localStorage.getItem('skv-vrcam') || ''; } catch {}
-const camTrack = () => cam.srcObject && cam.srcObject.getVideoTracks()[0];
+   The normal (1x) lens sees about 65 degrees, far less than your eyes do in the headset. The ultra wide (0.5x) one sees about 105, so VR uses that.
+   iPhones offer it as its own camera, or as zoom 0.5 of a camera that has several lenses. Names depend on the phone and its language, so we
+   try the back cameras one by one, best guess first, until one really is wide. 4:3 because that is the whole picture of the lens. */
+const CAMQ = {width: {ideal: 1280}, height: {ideal: 720}}, WIDEQ = () => light ? {width: {ideal: 1024}, height: {ideal: 768}} : {width: {ideal: 1440}, height: {ideal: 1080}};
+const ULTRA = /ultra|\b0[.,]5|ультра|超广|超廣|超広|울트라|अल्ट्रा/i, MULTI = /dual wide|triple|multi/i, TELE = /tele|desk|continuity/i;
+let camWork = Promise.resolve(), camId = '', camPick = '', camInfo = '', noWide = false; try { camId = localStorage.getItem('skv-widecam') || ''; } catch {}
+const camTrack = () => cam.srcObject && cam.srcObject.getVideoTracks()[0], nap = ms => new Promise(r => setTimeout(r, ms));
 async function backCams(){ return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId && !/front|face ?time|user|selfie/i.test(d.label)); }
-async function camOpen(video){
+async function camOpen(video, size = CAMQ){
   const old = camTrack(); if (old) old.stop();        // a phone can only use one back camera at a time
-  const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {...video, ...CAMQ}});
+  const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {...video, ...size}});
   cam.srcObject = s; await cam.play().catch(() => {}); return s.getVideoTracks()[0];
+}
+/* zoom this camera out as far as it goes, and say how wide it then sees */
+async function goWide(t, label){
+  let tan = ULTRA.test(label) ? 1.3 : TELE.test(label) ? .25 : .649;
+  try { const z = t.getCapabilities && t.getCapabilities().zoom; if (z && z.min < 1){ await t.applyConstraints({...WIDEQ(), advanced: [{zoom: z.min}]}); tan = Math.min(1.3, .649 / z.min); } } catch {}
+  return tan;
 }
 function useCam(wide){
   return camWork = camWork.then(async () => {
-    const now = camTrack(), nowId = now && now.getSettings().deviceId; let t = now, tan = .649;
+    const now = camTrack();
+    if (!wide){
+      if (cam.dataset.vr) try { await camOpen({facingMode: {ideal: 'environment'}}); } catch { toast('The camera stopped. Close this page and open it again', 6000); }
+      cam.dataset.vr = camPick = ''; camTan = .649; return resize();
+    }
+    if (now && now.readyState === 'live' && cam.dataset.vr && !camPick) return;       // already there
+    let done = false;
     try {
-      const list = await backCams(), pick = wide && ((camId && list.find(d => d.deviceId === camId)) || list.find(d => /ultra/i.test(d.label)));
-      if (pick){
-        if (pick.deviceId !== nowId) t = await camOpen({deviceId: {exact: pick.deviceId}});
-        if (t.getSettings().facingMode === 'user') throw 0;
-        if (/ultra/i.test(pick.label)) tan = 1.3; else if (/tele/i.test(pick.label)) tan = .25;
-      } else if (cam.dataset.vr) t = await camOpen({facingMode: {ideal: 'environment'}});
-      cam.dataset.vr = pick ? '1' : '';
-    } catch { try { t = await camOpen({facingMode: {ideal: 'environment'}}); cam.dataset.vr = ''; tan = .649; } catch { toast('The camera stopped. Leave VR and start again', 6000); } }
-    try {                                             // one camera with several lenses: zoom out
-      const z = t && t.getCapabilities && t.getCapabilities().zoom;
-      if (z && z.min < 1 && tan === .649){ await t.applyConstraints({advanced: [{zoom: wide ? z.min : 1}]}); if (wide) tan = Math.min(1.3, .649 / z.min); }
+      const rank = d => d.deviceId === camPick ? -1 : d.deviceId === camId ? 0 : ULTRA.test(d.label) ? 1 : MULTI.test(d.label) ? 2 : TELE.test(d.label) ? 9 : 3;
+      if (!noWide || camPick) for (const d of (await backCams()).sort((a, b) => rank(a) - rank(b))){
+        if (rank(d) === 9) break;
+        for (let n = 0; n < (rank(d) < 3 ? 2 : 1) && !done; n++) try {               // a second try: some phones need a moment to switch lenses
+          const t = await camOpen({deviceId: {exact: d.deviceId}}, WIDEQ()); if (t.getSettings().facingMode === 'user') break;
+          const tan = await goWide(t, d.label);
+          if (tan > 1 || d.deviceId === camPick){ done = true; camTan = tan; cam.dataset.vr = d.deviceId; camInfo = `${d.label || 'camera'} (${tan > 1 ? '0.5x wide' : tan < .4 ? 'zoom' : '1x'})`; if (tan > 1) try { localStorage.setItem('skv-widecam', camId = d.deviceId); } catch {} }
+          else break;
+        } catch { await nap(350); }
+        if (done) break;
+      }
     } catch {}
-    camTan = tan; resize();
+    if (!done){
+      try { const t = await camOpen({facingMode: {ideal: 'environment'}}, WIDEQ()); camTan = await goWide(t, t.label); cam.dataset.vr = 'x'; noWide = camTan < 1; camInfo = `${t.label || 'camera'} (${camTan > 1 ? '0.5x wide' : '1x'})`; }
+      catch { toast('The camera stopped. Leave VR and start again', 6000); }
+      if (camTan < 1) setTimeout(() => toast('No wide camera found, using: ' + camInfo, 7000), 6500);
+    }
+    camPick = ''; $('#camName').textContent = camInfo; resize();
   });
 }
 async function nextCam(){
   const list = await backCams(), id = camTrack() && camTrack().getSettings().deviceId;
-  if (list.length < 2) return toast('This phone shows only one back camera to websites');
-  const d = list[(list.findIndex(x => x.deviceId === id) + 1) % list.length]; camId = d.deviceId; try { localStorage.setItem('skv-vrcam', camId); } catch {}
-  await useCam(true); toast(d.label || 'Camera changed');
+  if (list.length < 2) return toast('This phone shows only one back camera to websites: ' + (camInfo || '1x'), 5000);
+  camPick = list[(list.findIndex(x => x.deviceId === id) + 1) % list.length].deviceId; await useCam(true); toast(camInfo, 4000);
 }
 function lensGap(d){
   vr.sep = THREE.MathUtils.clamp(W + d, 240, Math.floor(innerWidth / 2)); try { localStorage.setItem('skv-vrsep', vr.sep); } catch {}
@@ -1617,7 +1910,7 @@ function vrTap(t){
   else if (t.el.closest('.ytBox') || (aimed === vid && !barAt(cur.x, cur.y))) acts.play();
   else home();
 }
-for (const ev of ['touchend', 'click']) document.addEventListener(ev, e => { if (!$('#start') && !e.target.closest('[data-act=play],[data-act=mute],[data-act=sound]')) ytTap(); }, true);
+for (const ev of ['touchend', 'click']) document.addEventListener(ev, e => { if (!$('#start') && !e.target.closest('#sheet,[data-act=play],[data-act=mute],[data-act=sound]')) ytTap(); }, true);
 
 /* ---------- remember layout (saved on this phone) ---------- */
 const LKEY = 'skv-layout-v1';
@@ -1644,7 +1937,7 @@ function saveLayout(){
 function restoreLayout(){
   homeYaw = yawOf(flatFwd());
   let L = null; try { L = JSON.parse(localStorage.getItem(LKEY) || 'null'); } catch {}
-  if (!L){ layout(); if (ytP) toast('Tap 🔊 (bottom left) for sound'); return false; }
+  if (!L){ layout(); if (ytP && !openFirst) toast('Tap 🔊 (bottom left) for sound'); return false; }
   for (const [k, v] of Object.entries(L.panels || {})){
     const o = NAMED[k]; if (!o || !v.p) continue;
     o.userData.dist = v.d || o.userData.dist; o.position.copy(abs(v.p)); o.lookAt(0, 0, 0); o.element.hidden = !!v.h || (light && o !== vid && BIG.includes(o));
@@ -1653,7 +1946,7 @@ function restoreLayout(){
   if (L.web){ webHist.push(L.web); setFrame(web, L.web); q(web, '.wOpen').href = L.web; }
   if (L.st && !/NSE|BSE/.test(L.st)) setFrame(stocks, L.st);
   if (!sp.element.hidden) spInit();
-  if (L.yt && L.yt !== ytId) loadYT(L.yt);
+  if (L.yt && L.yt !== ytId && !openFirst) loadYT(L.yt);
   for (const d of L.objs || []){ const g = addObject(d.k); g.position.copy(abs(d.p)); g.scale.setScalar(d.s || .7); g.rotation.set(d.r[0], d.r[1], 0); }
   $('#bKeep').textContent = 'Keep drawings: ' + (keepDraw ? 'On' : 'Off');
   if (keepDraw) for (const s of L.strokes || []){ if (s.on){ if (NAMED[s.on]) strokes.push({c: s.c, panel: NAMED[s.on], pts: s.pts.map(a => new THREE.Vector3().fromArray(a))}); } else strokes.push({c: s.c, pts: s.pts.map(abs)}); }
@@ -1673,7 +1966,7 @@ function flatOn(o){
 function flatOff(){ flatO = null; $('#gl').style.visibility = ''; $('#flatBar').hidden = true; }
 
 /* ---------- snapshot: room + screens + 3D + drawings in one picture ---------- */
-const PNAME = {vid: '▶ YouTube', info: 'Hand controls', clock: '', wx: '', web: '🌐 Browser', kb: '⌨ Keyboard', stocks: '📈 Stocks', sp: '♫ Spotify', ps: '🎮 PS5'};
+const PNAME = {vid: '▶ Video', info: 'Hand controls', clock: '', wx: '', web: '🌐 Browser', kb: '⌨ Keyboard', stocks: '📈 Stocks', sp: '♫ Spotify', ps: '🎮 PS5'};
 function snapshot(){
   const c = document.createElement('canvas'); c.width = W * DPR; c.height = H * DPR;
   const x = c.getContext('2d'); x.scale(DPR, DPR);
@@ -1737,7 +2030,7 @@ const light = crashes > 0, markRun = n => { try { localStorage.setItem('skv-cras
 addEventListener('pagehide', () => markRun(0));
 document.addEventListener('visibilitychange', () => { if (running) markRun(document.hidden ? 0 : crashes + 1); });
 /* load the player now, so the tap on Start can already unlock it */
-{ let id = ''; try { id = (JSON.parse(localStorage.getItem('skv-layout-v1')) || {}).yt; } catch {} loadYT(parseId(id) || 'aqz-KE-bpKQ', false); if (!light){ copyOf(vid); ytRightOn(); } }
+{ let l = null; try { l = linkOf((JSON.parse(localStorage.getItem('skv-layout-v1')) || {}).yt, true); } catch {} loadYT(l && l.key && !(light && l.k !== 'yt') ? l : lastYT, false); if (!light){ copyOf(vid); ytRightOn(); } }
 async function start(inVR){
   const stEl = $('#st'), st = t => stEl.textContent = t, busy = b => { $('#go').disabled = $('#goVR').disabled = b; };
   busy(true); running = true; markRun(crashes + 1); setTimeout(() => { crashes = 0; if (!document.hidden) markRun(1); }, 180000);
@@ -1768,7 +2061,7 @@ async function start(inVR){
   }
   $('#start').remove();
   if (ytReady) ytP.seekTo(0, true);
-  if (inVR){ if (ytReady) ytP.pauseVideo(); if (ytR && ytR.ready) ytR.p.pauseVideo(); } else ytPlay();
+  if (inVR){ if (ytReady) ytP.pauseVideo(); if (ytR && ytR.ready) ytR.p.pauseVideo(); wantPlay = false; } else if (!ytL.basic || openFirst) ytPlay();
   layout(); requestAnimationFrame(loop);
   addEventListener('pagehide', saveLayout); document.addEventListener('visibilitychange', () => { if (document.hidden) saveLayout(); });
   setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); if (inVR) enterVR(); if (crashes > 1) toast('Hand tracking is off to save memory. Menu can turn it back on', 6000); }, 450);

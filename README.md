@@ -1,6 +1,6 @@
 # SK Vision
 
-Phone mixed reality in the browser: camera passthrough, MediaPipe hand tracking, floating YouTube screen.
+Phone mixed reality in the browser: camera passthrough, MediaPipe hand tracking, floating screens for YouTube and other video links.
 
 ## VR headset (Cardboard) view
 
@@ -14,13 +14,17 @@ Tap **Start in VR headset** on the first screen, or the **VR** button later. Tur
 - **✕** and **Lens spacing − / +** appear after a tap. Change the spacing until both pictures melt into one. It is remembered.
 - **Settings** on the Home view: Room closer / wider, Change camera, Bring all here, My room / Space.
 
-VR uses the ultra wide back camera when the phone offers it to websites, because the normal one sees much less than your eyes do in the headset. If the room looks too big or too small, use Settings → Change camera, or Room closer / wider.
+VR uses the ultra wide back camera (0.5x), because the normal one (1x) sees much less than your eyes do in the headset. SK Vision tries the back cameras until one really is wide: some phones offer it as its own camera, others as zoom 0.5 of a combined one. **Settings shows which camera is on**, for example "Back Ultra Wide Camera (0.5x wide)". Settings → Change camera picks another one, Room closer / wider changes the size.
 
 On iPhone, switch off rotation lock. For a view without Safari's bars, use Share → Add to Home Screen and open it from there.
 
 The picture for each eye is bent into the curved Cardboard shape, so it looks straight through the lenses. That covers the room, 3D objects, drawings and hands. An embedded YouTube player or web page can only be placed and stretched to fit, not bent, so its edges may curve slightly.
 
-The right eye has its own YouTube player, always muted, that follows the left one. Web pages are not allowed to copy YouTube's picture, so there is no other way to show it to both eyes. iPhones want a finger tap before a player may start, so both load on the first screen and the tap on Start unlocks both. If one still refuses, that eye stays dark and SK Vision asks for one tap.
+The right eye has its own player, always muted, that follows the left one. Web pages are not allowed to copy another site's picture, so there is no other way to show it to both eyes. iPhones want a finger tap before a player may start, so both load on the first screen and the tap on Start unlocks both. If one still refuses, that eye stays dark and SK Vision asks for one tap.
+
+The two eyes should never show two different pictures. When one player has to load, the other waits, and the right eye is dark until both are at the same spot again. The players are kept small and scaled up, so the sites send a lighter picture that loads faster.
+
+**Black strip on the left of the video?** iPhones with a notch make YouTube move its picture sideways. SK Vision corrects that by itself. If you still see a strip, press Settings → Fix black strip until it is gone. It is remembered.
 
 ## If the page closes itself ("A problem repeatedly occurred")
 
@@ -29,6 +33,19 @@ That is an iPhone running out of memory. To prevent it:
 - VR shows one main screen at a time. Your other screens come back when you leave VR.
 - A closed screen is unloaded, so closing Stocks, Browser or Spotify really frees memory.
 - After a crash the next start keeps the extra screens closed. After two in a row it also leaves hand tracking off (turn it on again in Menu).
+
+## Videos from any link
+
+Copy the link of a video (Share → Copy link), then open **Paste link** on the Home view, or Menu → **Paste a video link**. You can also put a link into the box on the first screen before you tap Start, which is easiest for the headset.
+
+| | What works |
+| --- | --- |
+| YouTube, Vimeo, TikTok, Twitch, Facebook, Streamable | Both eyes, and all buttons under the screen |
+| Video files (`.mp4` `.mov` `.webm` `.m3u8`), Dropbox links to such files | Both eyes, always the same picture |
+| Instagram, X, Dailymotion, Google Drive, Loom, Twitch clips, other pages | Left eye only in VR. Their players take no orders from other pages, so press play inside the video with your finger. Some pages refuse to be shown at all |
+| Netflix, Prime Video, Hotstar, Disney+ and other copy-protected services | Not possible in any web page but their own |
+
+Private videos do not play. Shortened share links (`vm.tiktok.com`, `fb.watch`, …) are looked up by `api/link.js`, a small Vercel function that only follows links of these video sites and returns the full address. Without it (another host, or a site that wants a login first), open the link in Safari and copy the address from there.
 
 ## YouTube
 
