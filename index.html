@@ -16,8 +16,8 @@
 :root{--acc:#5ee0ff;--glass:rgba(18,20,28,.78);--ink:#f4f7ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
-#cam,#camR,#env,#gl,#fx,#hands{position:fixed;inset:0;width:100%;height:100%}
-#cam,#camR{object-fit:cover;transition:opacity .5s}
+#cam,#env,#gl,#fx,#hands{position:fixed;inset:0;width:100%;height:100%}
+#cam{object-fit:cover;transition:opacity .5s}
 #env{display:none}
 #gl,#fx,#hands{pointer-events:none}
 #gl{z-index:3}#fx{z-index:4}#hands{z-index:5}
@@ -104,23 +104,36 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 #st{margin-top:14px;font-size:15px;color:#9fe9ff;min-height:22px}
 #goVR{width:100%;min-height:58px;font-size:19px;margin-top:10px}
 /* ---------- VR headset (Cardboard) view: left eye = the normal page, right eye = a live copy ---------- */
-#camR,#worldR,#hudR,#vrUI,#split,#rotate{display:none}
+#worldR,#hudR,#vrUI,#lensMask,#rotate{display:none}
 body:not(.vr) .vrOnly,body.vr .noVR{display:none!important}
-body.vr #camR,body.vr #worldR,body.vr #hudR,body.vr #split{display:block}
+body.vr #worldR,body.vr #hudR,body.vr #lensMask{display:block}
+body.vr #gl{z-index:1}   /* in VR this canvas also draws the room, so it goes behind the screens */
 body.vr{touch-action:none}
 #worldR *,#hudR *{pointer-events:none!important}
 body.vr #world iframe{pointer-events:none}   /* so a tap / Cardboard button always reaches SK Vision */
 body.vr #hud,body.vr #hudR{overflow:hidden;padding:0}
 body.vr #chip,body.vr #menuBtn,body.vr .hudb,body.vr #shot{display:none}
-body.vr #toast{top:auto;bottom:18%;max-width:80%;font-size:14px}
-body.vr .tbar{top:16px;gap:6px;padding:8px;left:26px;right:26px}
+body.vr #toast{top:auto;bottom:11%;max-width:74%;padding:8px 14px;font-size:13px}
+body.vr .tbar{top:16px;gap:6px;padding:8px;left:52px;right:52px}
 body.vr .tbar button{min-height:44px;padding:0 12px;font-size:14px}
 body.vr .tbar .sw{width:44px}
 #hudR #toast,#hudR .tbar{translate:calc(-1*var(--hudDx,0px)) 0}
 body.vr #menu,#hudR #menu{left:0;top:0;right:auto;bottom:auto;width:480px;max-width:none;max-height:none;overflow:visible;margin:0;transform-origin:0 0}
-body.vr .bar button,body.vr .wbar button,body.vr .wlinks button,.vr .panel .btn{min-height:78px;font-size:28px;padding:0 24px}   /* readable through the lenses, easy to look at */
-body.vr .key{min-height:74px;font-size:30px}
-#split{position:fixed;left:50%;top:12%;bottom:12%;width:2px;margin-left:-1px;background:rgba(255,255,255,.25);z-index:7;pointer-events:none}
+/* screens are laid out small in VR (480 px instead of 760) and scaled up: bigger text and far less memory */
+body.vr .panel{box-shadow:none}
+body.vr .panel button{min-height:44px;padding:0 13px;font-size:16px}
+body.vr .wbar,body.vr .bar,body.vr .wlinks{gap:6px}
+body.vr .wbox{height:270px!important}
+body.vr .pctl{top:-58px}body.vr .pctl button{width:48px;min-height:48px;padding:0;font-size:26px}
+body.vr .key{min-width:62px;min-height:66px;padding:0;font-size:28px}
+body.vr .key.wide{min-width:260px}
+body.vr .ytp{background:none;border:0;padding:0}
+body.vr .ytp .grab{height:16px}body.vr .ytp .grab::after{display:none}
+body.vr .ytp .bar{flex-wrap:nowrap}
+body.vr .ytp button{background:rgba(18,20,28,.86);border-color:rgba(255,255,255,.22)}
+body.vr .ytp button.hover{background:#17465a;border-color:var(--acc)}
+body.vr button.flash{background:var(--acc)!important}
+#lensMask{position:fixed;inset:0;width:100%;height:100%;z-index:7;pointer-events:none}
 #vrUI{position:fixed;inset:0;z-index:8;pointer-events:none;opacity:0;transition:opacity .4s}
 body.vr #vrUI{display:block}
 #vrUI.on{opacity:1}#vrUI.on button{pointer-events:auto}
@@ -138,7 +151,6 @@ body.vr #vrUI{display:block}
 </head>
 <body>
 <video id="cam" playsinline muted autoplay></video>
-<video id="camR" playsinline muted autoplay></video>
 <canvas id="env"></canvas>
 <canvas id="gl"></canvas>
 <div id="world"></div>
@@ -173,7 +185,7 @@ body.vr #vrUI{display:block}
     <h3 class="noVR">Browser</h3>
     <div class="row noVR"><input id="wurl" placeholder="Website or search" inputmode="url" autocomplete="off" autocapitalize="off"><button data-act="wOpenUrl">Open</button></div>
     <h3>Screens</h3>
-    <div class="row"><button data-act="recenter" class="noVR">Bring all here</button><button data-act="wx" id="bWx">Hide weather</button><button data-act="clearObj">Remove 3D objects</button><button data-act="skel">Hide hands</button><button data-act="swapLR">Swap left/right</button><button data-act="resetLayout">Reset layout</button><button data-act="beep">Sound test</button></div>
+    <div class="row"><button data-act="recenter" class="noVR">Bring all here</button><button data-act="wx" id="bWx">Hide weather</button><button data-act="clearObj">Remove 3D objects</button><button data-act="skel">Hide hands</button><button data-act="handsOn" id="bHands" hidden>Turn hand tracking on</button><button data-act="swapLR">Swap left/right</button><button data-act="resetLayout">Reset layout</button><button data-act="beep">Sound test</button></div>
     <h3>Drawings</h3>
     <div class="row"><button data-act="clearDraw">Clear drawings</button><button data-act="keepDraw" id="bKeep">Keep drawings: Off</button></div>
     <h3 class="noVR">Play a YouTube link</h3>
@@ -190,7 +202,7 @@ body.vr #vrUI{display:block}
 
 <!-- right-eye copy of the HUD. It repeats ids on purpose (same styles); it comes after #hud, so $('#id') always finds the original -->
 <div id="hudR" aria-hidden="true"></div>
-<div id="split"></div>
+<svg id="lensMask" aria-hidden="true"><path fill-rule="evenodd"/></svg>
 <div id="vrUI"><button class="vx" data-act="vr" aria-label="Leave VR">✕</button>
   <div class="vs"><button data-act="sepL" aria-label="Lenses closer">−</button><span>Lens spacing</span><button data-act="sepR" aria-label="Lenses wider">+</button></div></div>
 <div id="rotate"><i></i><b>Turn your phone sideways</b><p>Then slide it into your Cardboard headset. If the picture does not turn, switch off rotation lock.</p><button data-act="vr">Leave VR</button></div>
@@ -229,6 +241,30 @@ const IPD = 63, HUD_D = 1500;
 const vr = {on: false, sep: 0, saved: null, fs: false, lock: null, shot: false};
 try { vr.sep = +localStorage.getItem('skv-vrsep') || 0; } catch {}
 let X0 = 0;
+/* Cardboard lenses bend the picture outwards, so everything is drawn bent inwards by the same amount (the curved shape
+   you see on the phone) and looks straight through the lens. Numbers: Google Cardboard, lens 42 mm above the screen. */
+const lens = {on: false, k1: .441, k2: .156, L: 42 * 6.1, g: 1};
+const lensU = {uOn: {value: 0}, uG: {value: 1}, uHalf: {value: new THREE.Vector2(1, 1)}, uK: {value: new THREE.Vector2(lens.k1, lens.k2)}};
+const LENS_GLSL = `uniform float uOn, uG; uniform vec2 uHalf, uK;
+vec4 lensWarp(vec4 p){
+  if (uOn < .5 || p.w <= 0.) return p;
+  vec2 u = p.xy / p.w * uHalf * uG; float R = clamp(length(u), 1e-5, 4.), r = R;
+  for (int i = 0; i < 7; i++){ float s = r * r; r -= (r * (1. + uK.x * s + uK.y * s * s) - R) / (1. + 3. * uK.x * s + 5. * uK.y * s * s); }
+  return vec4(u * (r / R) / uHalf * p.w, p.z, p.w);
+}
+`;
+/* straight eye pixel -> bent screen pixel (does nothing outside VR) */
+function wp(x, y){
+  if (!lens.on) return [x, y];
+  const u = (x - W / 2) * lens.g / lens.L, v = (y - H / 2) * lens.g / lens.L, R = Math.min(4, Math.max(1e-6, Math.hypot(u, v))); let r = R;
+  for (let i = 0; i < 7; i++){ const s = r * r; r -= (r * (1 + lens.k1 * s + lens.k2 * s * s) - R) / (1 + 3 * lens.k1 * s + 5 * lens.k2 * s * s); }
+  return [W / 2 + u * r / R * lens.L, H / 2 + v * r / R * lens.L];
+}
+/* make a normal three.js material follow the lens */
+function bend(m){
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, lensU); sh.vertexShader = LENS_GLSL + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = lensWarp(gl_Position);'); };
+  return m;
+}
 const camera = new THREE.PerspectiveCamera(66, W / H, 1, 20000), camRight = camera.clone();
 let eyes = [camera], eyeCam = camera;   // eyeCam = the eye being drawn right now
 const glScene = new THREE.Scene();
@@ -247,10 +283,15 @@ function resize(){
   // lens centres are about 63 mm apart and phones use about 6.2 CSS px per mm: keep each picture centred on its lens
   W = vr.on ? Math.round(Math.min(vr.sep || 390, fw / 2)) : fw; H = fh; X0 = vr.on ? Math.round(fw / 2 - W) : 0;
   for (const c of [camera, camRight]){ c.fov = viewFov(); c.aspect = W / H; c.updateProjectionMatrix(); }
-  gl.setSize(fw, fh, false);
-  for (const c of [hc, env, fxc]){ c.width = fw * DPR; c.height = fh * DPR; }
-  for (const x of [hx, ex, fx]) x.setTransform(DPR, 0, 0, DPR, 0, 0);
-  for (const [sel, x] of [['#cam,#world,#hud', X0], ['#camR,#worldR,#hudR', X0 + W]]) for (const el of document.querySelectorAll(sel))
+  if (hc.width !== Math.floor(fw * DPR) || hc.height !== Math.floor(fh * DPR)){       // only when really needed: re-making canvases costs iPhones memory
+    gl.setSize(fw, fh, false);
+    for (const c of [hc, env, fxc]){ c.width = Math.floor(fw * DPR); c.height = Math.floor(fh * DPR); }
+    for (const x of [hx, ex, fx]) x.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  const a = Math.min(W, H) / 2 / lens.L; lens.on = vr.on; lens.g = 1 + lens.k1 * a * a + lens.k2 * a ** 4;   // the picture just touches the edge of its half
+  lensU.uG.value = lens.g; lensU.uHalf.value.set(W / 2 / lens.L, H / 2 / lens.L);
+  if (vr.on) lensMask(fw, fh);
+  for (const [sel, x] of [['#world,#hud', X0], ['#worldR,#hudR', X0 + W]]) for (const el of document.querySelectorAll(sel))
     Object.assign(el.style, vr.on ? {left: x + 'px', width: W + 'px', right: 'auto'} : {left: '', width: '', right: ''});
   $('#hudR').style.setProperty('--hudDx', disp(HUD_D).toFixed(1) + 'px');
 }
@@ -266,8 +307,52 @@ function eachEye(ctx, fn){
   });
   eyeCam = camera;
 }
-function renderGL(){
-  eyes.forEach((c, i) => { gl.setViewport(X0 + i * W, 0, W, H); gl.setScissor(X0 + i * W, 0, W, H); gl.render(glScene, c); });
+/* black outside the two lens shapes */
+function lensMask(fw, fh){
+  let d = `M0 0H${fw}V${fh}H0Z`;
+  for (let e = 0; e < 2; e++){
+    const pts = [], N = 24, add = (x, y) => { const p = wp(x, y); pts.push((p[0] + X0 + e * W).toFixed(1) + ' ' + p[1].toFixed(1)); };
+    for (let i = 0; i < N; i++) add(W * i / N, 1); for (let i = 0; i < N; i++) add(W - 1, H * i / N);
+    for (let i = 0; i < N; i++) add(W - W * i / N, H - 1); for (let i = 0; i < N; i++) add(1, H - H * i / N);
+    d += 'M' + pts.join('L') + 'Z';
+  }
+  $('#lensMask path').setAttribute('d', d);
+}
+/* VR backdrop, drawn once per eye from ONE camera video: the room (or space) and the curved black frame behind the video */
+const vrScene = new THREE.Scene(); let vrBits = null;
+function vrBackdrop(){
+  if (vrBits) return vrBits;
+  const flat = (o, uniforms, vertexShader, fragmentShader) => new THREE.Mesh(o, new THREE.ShaderMaterial({uniforms: {...lensU, ...uniforms}, vertexShader: LENS_GLSL + vertexShader, fragmentShader, depthTest: false, depthWrite: false, side: THREE.DoubleSide}));
+  const crop = {value: new THREE.Vector2(1, 1)}, map = {value: null};
+  const room = flat(new THREE.PlaneGeometry(2, 2, 40, 40), {crop, map}, 'uniform vec2 crop; varying vec2 v; void main(){ v = (uv - .5) * crop + .5; gl_Position = lensWarp(vec4(position.xy, 0., 1.)); }',
+    'uniform sampler2D map; varying vec2 v; void main(){ gl_FragColor = vec4(texture2D(map, v).rgb, 1.); }');
+  const sky = flat(new THREE.SphereGeometry(9000, 64, 48), {}, 'varying vec3 v; void main(){ v = position; gl_Position = lensWarp(projectionMatrix * modelViewMatrix * vec4(position, 1.)); }',
+    'varying vec3 v; float glow(vec3 d){ return .3 * pow(max(0., dot(normalize(v), normalize(d))), 5.); } void main(){ gl_FragColor = vec4(vec3(.012, .02, .043)' +
+    nebulas.map(n => { const f = x => (+x).toFixed(3), c = n.c.split(',').map(x => f(x / 255)); return ` + glow(vec3(${f(n.v.x / 8000)}, ${f(n.v.y / 8000)}, ${f(n.v.z / 8000)})) * vec3(${c})`; }).join('') + ', 1.); }');
+  const dots = new THREE.Points(new THREE.BufferGeometry().setFromPoints(stars.map(p => p.v)), bend(new THREE.PointsMaterial({color: 0xffffff, size: 2.4, sizeAttenuation: false, transparent: true, opacity: .8, depthTest: false, depthWrite: false})));
+  const bezel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 28, 18), bend(new THREE.MeshBasicMaterial({color: 0x000000}))); bezel.matrixAutoUpdate = false;
+  [room, sky, dots, bezel].forEach((m, i) => { m.frustumCulled = false; m.renderOrder = i; vrScene.add(m); });
+  return vrBits = {room, sky, dots, bezel, crop, map};
+}
+const bz = new THREE.Matrix4();
+function renderGL(plain){
+  if (vr.on && !plain){
+    const b = vrBackdrop(), vw = cam.videoWidth || 16, vh = cam.videoHeight || 9, k = Math.max(W / vw, H / vh), scr = q(vid, '.ytBox');
+    b.room.visible = world === 'room' && !!b.map.value; b.sky.visible = b.dots.visible = world === 'space'; b.crop.value.set(W / vw / k, H / vh / k);
+    b.bezel.visible = !vid.element.hidden && mode !== 'game' && scr.offsetWidth > 0;
+    if (b.bezel.visible){
+      const el = vid.element; vid.updateMatrixWorld();
+      b.bezel.matrix.copy(vid.matrixWorld).multiply(bz.makeTranslation(scr.offsetLeft + scr.offsetWidth / 2 - el.offsetWidth / 2, el.offsetHeight / 2 - scr.offsetTop - scr.offsetHeight / 2, -2))
+        .multiply(bz.makeScale(scr.offsetWidth + 14, scr.offsetHeight + 14, 1));
+    }
+    gl.autoClear = false; gl.setScissorTest(false); gl.setClearColor(0x000000, 1); gl.clear();
+  } else { gl.autoClear = true; gl.setClearColor(0x000000, 0); }
+  gl.setScissorTest(true); lensU.uOn.value = lens.on ? 1 : 0;
+  eyes.forEach((c, i) => {
+    gl.setViewport(X0 + i * W, 0, W, H); gl.setScissor(X0 + i * W, 0, W, H);
+    if (vr.on && !plain) gl.render(vrScene, c);
+    gl.render(glScene, c);
+  });
 }
 
 /* ---------- phone motion -> camera direction ---------- */
@@ -300,25 +385,32 @@ function makePanel(html, w, cls, dist){
   el.className = 'panel ' + (cls || ''); el.style.width = w + 'px'; el.innerHTML = html; el.dataset.ownstyle = '';
   const o = new THREE.Object3D(); o.element = el; o.userData.dist = dist || 1600; el._obj = o; $('#world').appendChild(el); panels.push(o); return o;
 }
-/* Places a screen with one CSS transform of its own (no nested 3D layers). The YouTube screen only gets a flat 2D
-   matrix: iPhones drop the picture of a video that sits in a tilted 3D layer. Screens always face you, so it looks the same. */
-const pvm = new THREE.Matrix4();
+/* Places a screen with one CSS transform of its own (no nested 3D layers): its four corners are projected, bent by the lens,
+   and the element is stretched onto them. The YouTube screen only gets a flat 2D matrix: iPhones drop the picture of a
+   video that sits in a tilted 3D layer. Screens always face you, so it looks the same. */
+const pv = new THREE.Vector3();
 function panelCss(o, c){
-  const el = o.element, hw = el.offsetWidth / 2, hh = el.offsetHeight / 2;
+  const el = o.element, w = el.offsetWidth, h = el.offsetHeight;
   if (flatO){
     if (o !== flatO) return null;
-    return {t: `translate(${W / 2}px,${H / 2 + 20}px) scale(${Math.min(W * .96 / hw / 2, (H - 220) / hh / 2)}) translate(-50%,-50%)`, z: 1};
+    const k = Math.min(W * .96 / w, (H - 220) / h); return {t: `translate(${W / 2 - w * k / 2}px,${H / 2 + 20 - h * k / 2}px) scale(${k})`, z: 1};
   }
-  const e = pvm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).multiply(o.matrixWorld).elements, d = e[15];
-  if (!hw || d - Math.abs(e[3]) * hw - Math.abs(e[7]) * hh < 20) return null;   // behind you
-  const X = [W / 2 * (e[0] + e[3]), H / 2 * (e[3] - e[1]), e[3]], Y = [-W / 2 * (e[4] + e[7]), H / 2 * (e[5] - e[7]), -e[7]], O = [W / 2 * (e[12] + d), H / 2 * (d - e[13]), d];
-  let m;
-  if (o === vid){
-    const at = (x, y) => { const w = X[2] * x + Y[2] * y + O[2]; return [(X[0] * x + Y[0] * y + O[0]) / w, (X[1] * x + Y[1] * y + O[1]) / w]; };
-    const l = at(-hw, 0), r = at(hw, 0), t = at(0, -hh), b = at(0, hh), k = i => (l[i] + r[i] + t[i] + b[i]) / 4;
-    m = `matrix(${[(r[0] - l[0]) / hw / 2, (r[1] - l[1]) / hw / 2, (b[0] - t[0]) / hh / 2, (b[1] - t[1]) / hh / 2, k(0), k(1)].join()})`;
-  } else m = `matrix3d(${[X[0], X[1], 0, X[2], Y[0], Y[1], 0, Y[2], 0, 0, d, 0, O[0], O[1], 0, O[2]].map(n => n / d).join()})`;
-  return {t: m + ' translate(-50%,-50%)', z: Math.round(20000 - d)};
+  if (!w || (vr.on && mode === 'game')) return null;
+  const p = [];
+  for (const [x, y] of [[-w / 2, h / 2], [w / 2, h / 2], [w / 2, -h / 2], [-w / 2, -h / 2]]){
+    pv.set(x, y, 0).applyMatrix4(o.matrixWorld).applyMatrix4(c.matrixWorldInverse);
+    if (-pv.z < 60) return null;                       // behind you
+    pv.applyMatrix4(c.projectionMatrix); p.push(wp((pv.x + 1) / 2 * W, (1 - pv.y) / 2 * H));
+  }
+  const xs = p.map(a => a[0]), ys = p.map(a => a[1]), m = 60;
+  if (Math.max(...xs) < -m || Math.min(...xs) > W + m || Math.max(...ys) < -m || Math.min(...ys) > H + m) return null;   // out of view
+  const z = Math.round(20000 - pv.setFromMatrixPosition(o.matrixWorld).length()), [a, b, d, e] = p;
+  if (o === vid) return {z, t: `matrix(${[(b[0] - a[0] + d[0] - e[0]) / 2 / w, (b[1] - a[1] + d[1] - e[1]) / 2 / w, (e[0] - a[0] + d[0] - b[0]) / 2 / h, (e[1] - a[1] + d[1] - b[1]) / 2 / h,
+    (3 * a[0] + b[0] + e[0] - d[0]) / 4, (3 * a[1] + b[1] + e[1] - d[1]) / 4].join()})`};
+  const x1 = b[0] - d[0], x2 = e[0] - d[0], sx = a[0] - b[0] + d[0] - e[0], y1 = b[1] - d[1], y2 = e[1] - d[1], sy = a[1] - b[1] + d[1] - e[1], n = x1 * y2 - x2 * y1;
+  if (Math.abs(n) < 1e-6) return null;
+  const g = (sx * y2 - x2 * sy) / n, i = (x1 * sy - sx * y1) / n;
+  return {z, t: `matrix3d(${[(b[0] - a[0] + g * b[0]) / w, (b[1] - a[1] + g * b[1]) / w, 0, g / w, (e[0] - a[0] + i * e[0]) / h, (e[1] - a[1] + i * e[1]) / h, 0, i / h, 0, 0, 1, 0, a[0], a[1], 0, 1].join()})`};
 }
 function renderPanels(){
   const jobs = [];
@@ -326,7 +418,12 @@ function renderPanels(){
     if (o.element.hidden) continue;
     o.updateMatrixWorld(); jobs.push([o.element, panelCss(o, camera)]); if (o.mirror) jobs.push([o.mirror, panelCss(o, camRight)]);
   }
-  for (const [el, p] of jobs){ el.style.transform = p ? p.t : 'translate(-99999px,0)'; if (p) el.style.zIndex = p.z; }   // moved away, not hidden: hiding would stop a playing video
+  for (const [el, p] of jobs){
+    const video = el === vid.element || el === vid.mirror;
+    if (p){ el.style.transform = p.t; el.style.zIndex = p.z; if (!video) el.style.visibility = ''; }
+    else if (video) el.style.transform = 'translate(-9999px,0)';   // moved away, not hidden: hiding would stop a playing video
+    else el.style.visibility = 'hidden';                             // frees the memory of its picture
+  }
 }
 const q = (o, s) => o.element.querySelector(s);
 const vid = makePanel(`
@@ -334,8 +431,8 @@ const vid = makePanel(`
   <div class="grab"></div>
   <div class="bar">
     <button data-act="back">−10s</button><button data-act="play" class="playB">Play</button><button data-act="fwd">+10s</button>
-    <button data-act="apps" class="vrOnly">☰ Apps</button><button data-act="flat" data-p="vid" class="noVR">👆 Touch</button><button data-act="mute" class="muteB">Sound on</button><button data-act="closer">Bigger</button><button data-act="farther">Smaller</button>
-  </div>`, 760, '', 1950);
+    <button data-act="apps" class="vrOnly">☰ Apps</button><button data-act="flat" data-p="vid" class="noVR">👆 Touch</button><button data-act="mute" class="muteB">Sound on</button><button data-act="closer"><span class="noVR">Bigger</span><span class="vrOnly">＋</span></button><button data-act="farther"><span class="noVR">Smaller</span><span class="vrOnly">−</span></button>
+  </div>`, 760, 'ytp', 1950);
 const info = makePanel(`
   <h2>Hand controls</h2>
   <p><b>Point</b> your index finger at a button and hold still to click</p>
@@ -346,7 +443,7 @@ const info = makePanel(`
   <p class="vrOnly"><b>In the headset</b>, look at a button for a second to press it. The headset's own button opens the apps</p>`, 400, 'info');
 const web = makePanel(`
   <div class="wbar"><button data-act="wBack">Back</button><button data-act="wReload">Reload</button>
-    <a class="btn wOpen" target="_blank" rel="noopener">Open in Safari</a><button class="noVR" data-act="flat" data-p="web">👆 Touch</button><button data-act="wClose">Close</button></div>
+    <a class="btn wOpen noVR" target="_blank" rel="noopener">Open in Safari</a><button class="noVR" data-act="flat" data-p="web">👆 Touch</button><button data-act="wClose">Close</button></div>
   <div class="wbox"><iframe class="wf" referrerpolicy="no-referrer"></iframe><div class="wtip">Blank page? That site blocks being opened inside other apps. Tap "Open in Safari".</div></div>
   <div class="wlinks">${[['Wikipedia','https://en.m.wikipedia.org/wiki/Virtual_reality'],['Maps','https://maps.google.com/maps?q=Coimbatore&output=embed'],['OpenStreetMap','https://www.openstreetmap.org/export/embed.html?bbox=76.90,10.98,77.02,11.06&layer=mapnik'],['Hacker News','https://news.ycombinator.com/'],['Example','https://example.com/']]
     .map(([n, u]) => `<button data-act="wGo" data-u="${u}">${n}</button>`).join('')}</div>`, 720, 'webp', 1300);
@@ -364,19 +461,25 @@ const sp = makePanel(`
   <div class="bar" style="margin-top:10px"><button data-act="spBack">−15s</button><button data-act="spToggle" class="spPlay">Play</button><button data-act="spFwd">+15s</button></div>
   <div class="wlinks">${PLAYLISTS.map(([n, id]) => `<button data-act="spList" data-id="${id}">${n}</button>`).join('')}</div>`, 720, 'spp', 1300);
 sp.element.hidden = true;
-let spCtl = null, spPaused = true, spPos = 0, spQueued = null;
+let spCtl = null, spPaused = true, spPos = 0, spApi = null, spBusy = false, spUri = 'spotify:playlist:' + PLAYLISTS[0][1];
 function spInit(){
-  if (window._spLoading) return; window._spLoading = true;
-  window.onSpotifyIframeApiReady = api => {
-    const host = q(sp, '.spHost');
-    api.createController(host, {uri: 'spotify:playlist:' + PLAYLISTS[0][1], width: '100%', height: '380'}, c => {
-      spCtl = c;
+  if (spCtl || spBusy) return; spBusy = true;
+  const make = api => {
+    spApi = api; if (sp.element.hidden){ spBusy = false; return; }
+    api.createController(q(sp, '.spHost'), {uri: spUri, width: '100%', height: '100%'}, c => {
+      spBusy = false; spCtl = c; if (sp.element.hidden) return spOff();
       c.addListener('playback_update', e => { spPaused = e.data.isPaused; spPos = e.data.position / 1000; q(sp, '.spPlay').textContent = spPaused ? 'Play' : 'Pause'; });
-      if (spQueued){ c.loadUri(spQueued); spQueued = null; }
     });
   };
+  if (spApi) return make(spApi);
+  window.onSpotifyIframeApiReady = make;
   const sc = document.createElement('script'); sc.src = 'https://open.spotify.com/embed/iframe-api/v1'; sc.async = true;
-  sc.onerror = () => toast('Spotify could not load right now'); document.head.appendChild(sc);
+  sc.onerror = () => { spBusy = false; sc.remove(); toast('Spotify could not load right now'); }; document.head.appendChild(sc);
+}
+function spOff(){
+  if (!spCtl) return;
+  try { spCtl.destroy(); } catch {} spCtl = null; spPaused = true;
+  q(sp, '.wbox').innerHTML = '<div class="spHost"></div>'; q(sp, '.spPlay').textContent = 'Play';
 }
 /* PS5 cast: Mac (PS Remote Play window) -> WebRTC -> this screen */
 const ps = makePanel(`
@@ -433,12 +536,12 @@ const stocks = makePanel(`
     <button data-act="stOverview">Market overview</button><button data-act="stClose">Close</button></div>
   <div class="wbox" style="background:#131722"><iframe class="stf" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
   <div class="wlinks">${SYMS.map(([n, s]) => `<button data-act="stSym" data-s="${s}" data-n="${n}">${n}</button>`).join('')}</div>
-  <p class="sub" style="margin:10px 6px 6px">Indian stocks (NSE/BSE) can't be shown inside other apps. Tap one with your finger to open it in TradingView:</p>
-  <div class="wlinks">${INDIA.map(([n, s]) => `<a class="btn" target="_blank" rel="noopener" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(s)}">${n} ↗</a>`).join('')}</div>`, 760, 'stockp', 1300);
+  <p class="sub noVR" style="margin:10px 6px 6px">Indian stocks (NSE/BSE) can't be shown inside other apps. Tap one with your finger to open it in TradingView:</p>
+  <div class="wlinks noVR">${INDIA.map(([n, s]) => `<a class="btn" target="_blank" rel="noopener" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(s)}">${n} ↗</a>`).join('')}</div>`, 760, 'stockp', 1300);
 stocks.element.hidden = true;
 function stockChart(sym, name){
   q(stocks, '.stTitle').textContent = name || sym;
-  q(stocks, '.stf').src = 'https://s.tradingview.com/widgetembed/?symbol=' + encodeURIComponent(sym) + '&interval=D&theme=dark&style=1&locale=in&hidesidetoolbar=1&symboledit=1&saveimage=0&withdateranges=1';
+  setFrame(stocks, 'https://s.tradingview.com/widgetembed/?symbol=' + encodeURIComponent(sym) + '&interval=D&theme=dark&style=1&locale=in&hidesidetoolbar=1&symboledit=1&saveimage=0&withdateranges=1');
 }
 function stockOverview(){
   q(stocks, '.stTitle').textContent = 'Markets';
@@ -446,16 +549,39 @@ function stockOverview(){
     tabs: [{title: 'US', symbols: [{s: 'NASDAQ:AAPL', d: 'Apple'}, {s: 'NASDAQ:NVDA', d: 'Nvidia'}, {s: 'NASDAQ:MSFT', d: 'Microsoft'}, {s: 'NASDAQ:TSLA', d: 'Tesla'}]},
            {title: 'Crypto', symbols: [{s: 'BITSTAMP:BTCUSD', d: 'Bitcoin'}, {s: 'BITSTAMP:ETHUSD', d: 'Ethereum'}]},
            {title: 'Forex & gold', symbols: [{s: 'FX_IDC:USDINR', d: 'USD/INR'}, {s: 'FX:EURUSD', d: 'EUR/USD'}, {s: 'TVC:GOLD', d: 'Gold'}, {s: 'TVC:USOIL', d: 'Crude oil'}]}]};
-  q(stocks, '.stf').src = 'https://s.tradingview.com/embed-widget/market-overview/?locale=en#' + encodeURIComponent(JSON.stringify(cfg));
+  setFrame(stocks, 'https://s.tradingview.com/embed-widget/market-overview/?locale=en#' + encodeURIComponent(JSON.stringify(cfg)));
 }
 let kText = '';
 const kShow = () => { q(kb, '.ktext').textContent = kText; };
-function front(o, yOff = 0, yaw = 0){ o.element.hidden = false; toggleMenu(false); const d = fwd().applyAxisAngle(UP, yaw); d.y += yOff; place(o, d.normalize(), o.userData.dist); }
+/* Every open web page inside SK Vision costs a lot of memory, and an iPhone closes the whole tab when it runs out.
+   So a closed screen is unloaded (and comes back when you open it), and the VR view, which needs everything twice, shows one screen at a time. */
+const FRAME = new Map([[web, '.wf'], [stocks, '.stf']]), BIG = [vid, web, sp, stocks, ps];
+const blank = f => !f.getAttribute('src') || f.getAttribute('src') === 'about:blank';
+function frameUrl(o){ const f = q(o, FRAME.get(o)); return f.dataset.later || (blank(f) ? '' : f.getAttribute('src')); }
+function setFrame(o, u){ const f = q(o, FRAME.get(o)); if (o.element.hidden) f.dataset.later = u; else { delete f.dataset.later; f.src = u; } }
+function closeScreen(o){
+  o.element.hidden = true;
+  if (FRAME.has(o)){ const f = q(o, FRAME.get(o)); if (!blank(f)){ f.dataset.later = f.getAttribute('src'); f.src = 'about:blank'; } }
+  else if (o === sp) spOff();
+  else if (o === vid){ o.userData.resume = ytReady && ytState === 1; if (o.userData.resume){ wantPlay = false; ytP.pauseVideo(); } ytRightOff(); }
+}
+function openScreen(o){
+  if (vr.on && BIG.includes(o)) for (const p of BIG) if (p !== o && !p.element.hidden) closeScreen(p);
+  o.element.hidden = false;
+  if (FRAME.has(o)){ const f = q(o, FRAME.get(o)); if (f.dataset.later){ f.src = f.dataset.later; delete f.dataset.later; } }
+  else if (o === sp) spInit();
+  else if (o === vid){ if (vr.on) ytRightOn(); if (o.userData.resume){ o.userData.resume = false; ytPlay(); } }
+}
+function front(o, yOff = 0, yaw = 0){
+  openScreen(o); toggleMenu(false);
+  if (vr.on && (BIG.includes(o) || o === kb)) return fitScreen(o);
+  if (vr.on) return place(o, fwd(), o.userData.dist = 1000);
+  const d = fwd().applyAxisAngle(UP, yaw); d.y += yOff; place(o, d.normalize(), o.userData.dist); }
 const webHist = [];
 function openWeb(u, push = true){
   if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://en.m.wikipedia.org/w/index.php?search=' + encodeURIComponent(u);
   if (push) webHist.push(u);
-  q(web, '.wf').src = u; q(web, '.wOpen').href = u; toast('Loading… if it stays blank, tap Open in Safari');
+  setFrame(web, u); q(web, '.wOpen').href = u; toast('Loading… if it stays blank, tap Open in Safari');
   if (web.element.hidden) front(web);
 }
 const clock = makePanel(`<div class="clk"><b class="t">--:--</b><span class="d"></span></div>`, 330, 'clockp');
@@ -585,7 +711,9 @@ function syncBtns(){ q(vid, '.playB').textContent = ytState === 1 ? 'Pause' : 'P
 
 /* VR view: a web page may not copy YouTube's picture, so the right eye gets its own muted player that follows the left one */
 let ytR = null;
-async function ytRightOn(host){
+async function ytRightOn(){
+  if (ytR || !vid.mirror) return;
+  const host = document.createElement('div'), box = vid.mirror.querySelector('.ytBox'); box.textContent = ''; box.appendChild(host);
   const me = ytR = {p: null, ready: false, id: ytId, gaps: [], hold: 0};
   let YT; try { YT = await ytLoadApi(); } catch { return; }
   if (ytR !== me) return;
@@ -644,14 +772,14 @@ function drawEnv(){
   ex.globalAlpha = 1;
 }
 function setWorld(m){
-  world = m; cam.style.opacity = $('#camR').style.opacity = m === 'room' ? 1 : 0; env.style.display = m === 'space' ? 'block' : 'none';
+  world = m; cam.style.opacity = m === 'room' ? 1 : 0; env.style.display = m === 'space' && !vr.on ? 'block' : 'none';
   $('#bRoom').classList.toggle('sel', m === 'room'); $('#bSpace').classList.toggle('sel', m === 'space');
-  if (vr.on){ resize(); fitVid(); }
+  if (vr.on){ resize(); fitMain(); }
 }
 
 /* ---------- 3D objects ---------- */
 const objects = [];
-const std = (color, o = {}) => new THREE.MeshStandardMaterial({color, roughness: .35, metalness: .2, ...o});
+const std = (color, o = {}) => bend(new THREE.MeshStandardMaterial({color, roughness: .35, metalness: .2, ...o}));
 const MAKERS = [
   ['Planet', () => {
     const g = new THREE.Group();
@@ -671,7 +799,7 @@ const MAKERS = [
       const fin = new THREE.Mesh(new THREE.BoxGeometry(6, 70, 55), red);
       const a = i * Math.PI * 2 / 3; fin.position.set(Math.sin(a) * 52, -80, Math.cos(a) * 52); fin.rotation.y = a; g.add(fin);
     }
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(30, 80, 24), new THREE.MeshBasicMaterial({color: 0xffa531}));
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(30, 80, 24), bend(new THREE.MeshBasicMaterial({color: 0xffa531})));
     flame.position.y = -135; flame.rotation.x = Math.PI; g.add(flame); g.userData.flame = flame; return g;
   }],
   ['Knot', () => new THREE.Group().add(new THREE.Mesh(new THREE.TorusKnotGeometry(85, 26, 180, 24), std(0xff4fd8, {metalness: .7, roughness: .2})))],
@@ -688,9 +816,9 @@ function addObject(kind){
   const k = kind === undefined ? nextObj++ % MAKERS.length : kind, [name, make] = MAKERS[k];
   const g = make(); g.userData.isRoot = true; g.userData.spin = true; g.userData.kind = k;
   if (kind !== undefined){ glScene.add(g); objects.push(g); return g; }
-  const n = objects.length, dir = fwd().applyAxisAngle(UP, ((n % 3) - 1) * .12);
+  const n = objects.length, dir = fwd().applyAxisAngle(UP, vr.on ? (n % 2 ? -.5 : .5) : ((n % 3) - 1) * .12);   // in VR: beside the screen, not behind it
   g.position.copy(dir.normalize()).multiplyScalar(850); g.scale.setScalar(.7); g.rotation.set(.3, 0, 0);
-  glScene.add(g); objects.push(g); toast(`${name} added. Pinch + hold to spin it`);
+  glScene.add(g); objects.push(g); toast(vr.on ? `${name} added. Look to the ${n % 2 ? 'right' : 'left'}` : `${name} added. Pinch + hold to spin it`);
 }
 const ray = new THREE.Raycaster();
 function objAt(x, y){
@@ -739,7 +867,7 @@ function spawnBalloon(){
   const g = new THREE.Group(), col = new THREE.Color().setHSL(Math.random(), .85, .58);
   const b = new THREE.Mesh(new THREE.SphereGeometry(60, 28, 20), std(col, {roughness: .25, metalness: .1})); b.scale.y = 1.15; g.add(b);
   const knot = new THREE.Mesh(new THREE.ConeGeometry(9, 14, 10), std(col)); knot.position.y = -72; knot.rotation.x = Math.PI; g.add(knot);
-  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -78, 0), new THREE.Vector3(8, -150, 0), new THREE.Vector3(-4, -220, 0)]), new THREE.LineBasicMaterial({color: 0xffffff})));
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -78, 0), new THREE.Vector3(8, -150, 0), new THREE.Vector3(-4, -220, 0)]), bend(new THREE.LineBasicMaterial({color: 0xffffff}))));
   const dir = game.f.clone().applyAxisAngle(UP, (Math.random() - .5) * 2.2); dir.y += Math.random() * .3 - .3; dir.normalize();
   g.position.copy(dir).multiplyScalar(900 + Math.random() * 500);
   g.userData = {vy: 45 + Math.random() * 50, life: 0, col: '#' + col.getHexString(), ph: Math.random() * 6};
@@ -790,14 +918,14 @@ function paintFx(){
       for (const v of s.pts){
         const [x, y, z] = scrOf(strokeWorld(s, v));
         if (z > 1){ pen = false; continue; }
-        pen ? fx.lineTo(x, y) : fx.moveTo(x, y); pen = true;
+        const at = wp(x, y); pen ? fx.lineTo(...at) : fx.moveTo(...at); pen = true;
       }
       fx.stroke();
     }
   }
   fx.globalAlpha = 1;
   for (const p of parts){
-    fx.globalAlpha = p.l / .6; fx.fillStyle = p.c; fx.beginPath(); fx.arc(p.x, p.y, 6, 0, 7); fx.fill();
+    fx.globalAlpha = p.l / .6; fx.fillStyle = p.c; fx.beginPath(); fx.arc(...wp(p.x, p.y), 6, 0, 7); fx.fill();
   }
   fx.globalAlpha = 1;
 }
@@ -822,10 +950,10 @@ let ringOn = false, ringKeep = 0, ringX = 0, ringY = 0, ringDir = null;   // rin
 function showRing(x, y){ ringOn = true; ringDir = null; ringKeep = 3.5; ringEl.hidden = false; ringX = x; ringY = y; ringAt(x, y, 1); ringEl.innerHTML = ringEl.innerHTML; }
 function hideRing(){ ringOn = false; ringEl.hidden = true; }
 function ringAt(x, y, k = .35){
-  const s = ringK(), R = 195 * s; x = Math.min(Math.max(x, R), W - R); y = vr.on ? Math.min(Math.max(y, R), H - R) : Math.min(Math.max(y, R + 40), H - R - 20);
+  const s = ringK(), R = (vr.on ? 215 : 195) * s; x = Math.min(Math.max(x, R), W - R); y = vr.on ? Math.min(Math.max(y, R), H - R) : Math.min(Math.max(y, R + 40), H - R - 20);
   ringX += (x - ringX) * k; ringY += (y - ringY) * k; ringEl.style.transform = `translate(${ringX}px,${ringY}px) scale(${s})`;
 }
-const ringK = () => Math.min(1, W / (vr.on ? 460 : 390), H / 450);
+const ringK = () => vr.on ? Math.min(W, H) / 500 : Math.min(1, W / 390, H / 450);
 function toggleMenu(v){ menu.hidden = v === undefined ? !menu.hidden : !v; if (!menu.hidden && vr.on){ hideRing(); menuDir = flatFwd(); } }
 let toastT;
 function toast(t, ms = 2200){ const el = $('#toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, ms); }
@@ -841,14 +969,14 @@ const acts = {
   wGo: e => { openWeb(e.dataset.u); },
   wOpenUrl: () => { const v = $('#wurl').value.trim(); if (!v) return toast('Type a website or a search'); openWeb(v); toggleMenu(false); },
   wBack: () => { if (webHist.length > 1){ webHist.pop(); openWeb(webHist[webHist.length - 1], false); } else toast('Nothing to go back to'); },
-  wReload: () => { const f = q(web, '.wf'); if (f.src) f.src = f.src; },
-  wClose: () => { web.element.hidden = true; },
+  wReload: () => { const f = q(web, '.wf'); if (!blank(f)) f.src = f.getAttribute('src'); },
+  wClose: () => closeScreen(web),
   ytHere: () => front(vid), webHere: () => { if (!webHist.length) openWeb('https://en.m.wikipedia.org/wiki/Main_Page'); front(web); },
-  spotify: () => { spInit(); front(sp); toast('First time: press 👆 Touch, then tap Spotify\'s play button with your finger'); },
+  spotify: () => { front(sp); toast('First time: press 👆 Touch, then tap Spotify\'s play button with your finger'); },
   spToggle: () => spCtl ? spCtl.togglePlay() : toast('Spotify is still loading'),
   spBack: () => spCtl && spCtl.seek(Math.max(0, spPos - 15)), spFwd: () => spCtl && spCtl.seek(spPos + 15),
-  spList: e => { const u = 'spotify:playlist:' + e.dataset.id; spCtl ? spCtl.loadUri(u) : (spQueued = u); },
-  spClose: () => { sp.element.hidden = true; if (spCtl && !spPaused) spCtl.pause(); },
+  spList: e => { const u = 'spotify:playlist:' + e.dataset.id; spUri = u; if (spCtl) spCtl.loadUri(u); },
+  spClose: () => closeScreen(sp),
   maps: () => { openWeb('https://maps.google.com/maps?q=Coimbatore&output=embed'); front(web); },
   kb: () => front(kb, -.12), wxHere: () => { front(wx); $('#bWx').textContent = 'Hide weather'; },
   worldT: () => setWorld(world === 'room' ? 'space' : 'room'),
@@ -872,11 +1000,12 @@ const acts = {
       o.frequency.value = 660; g.gain.value = .25; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .4);
       toast('Heard a beep? Then the phone is fine. If not: volume up, Silent mode off'); } catch { toast('Tap Sound test with your finger'); } },
   resetLayout: () => { try { localStorage.removeItem(LKEY); } catch {} layout(); toast('Layout reset'); },
-  stHere: () => { if (!q(stocks, '.stf').src) stockOverview(); front(stocks); },
-  stSym: e => stockChart(e.dataset.s, e.dataset.n), stOverview: () => stockOverview(), stClose: () => { stocks.element.hidden = true; },
+  stHere: () => { if (!frameUrl(stocks)) stockOverview(); front(stocks); },
+  stSym: e => stockChart(e.dataset.s, e.dataset.n), stOverview: () => stockOverview(), stClose: () => closeScreen(stocks),
   kStock: () => { let t = kText.trim().toUpperCase().replace(/\s+/g, ''); if (!t) return toast('Type a stock symbol, like AAPL or BTCUSD'); stockChart(t, t); front(stocks); },
   swapLR: () => { swapLR = !swapLR; toast('Swapped. Your hands are now labelled the other way'); },
-  recenter: () => { if (vr.on){ toggleMenu(false); layout(); fitVid(); } else layout(); objects.forEach((o, i) => o.position.copy(flatFwd().applyAxisAngle(UP, (i - (objects.length - 1) / 2) * .35)).multiplyScalar(900)); toast('Moved everything in front of you'); },
+  recenter: () => { layout(); if (vr.on){ toggleMenu(false); fitMain(); } objects.forEach((o, i) => o.position.copy(flatFwd().applyAxisAngle(UP, (i - (objects.length - 1) / 2) * .35)).multiplyScalar(900)); toast('Moved everything in front of you'); },
+  handsOn: async e => { e.hidden = true; toast('Loading hand tracking…', 6000); try { await loadHands(() => {}); toast('Hand tracking is on'); } catch { e.hidden = false; toast('Hand tracking failed to load'); } },
   skel: e => { showSkel = !showSkel; e.textContent = showSkel ? 'Hide hands' : 'Show hands'; },
   wx: e => { wx.element.hidden = !wx.element.hidden; e.textContent = wx.element.hidden ? 'Show weather' : 'Hide weather'; },
   load: () => { const id = parseId($('#url').value); if (!id) return toast('That does not look like a YouTube link'); loadYT(id); toggleMenu(false); toast(muted ? 'Playing. Tap 🔊 for sound' : 'Playing'); },
@@ -970,10 +1099,10 @@ async function loadHands(st){
   try { hl = await HandLandmarker.createFromOptions(files, opts('GPU')); }
   catch { st('GPU busy, using CPU…'); hl = await HandLandmarker.createFromOptions(files, opts('CPU')); }
 }
-let handsPaused = false;
+let handsPaused = false, trackT = 0;
 function track(now){
-  if (handsPaused || !hl || cam.readyState < 2 || cam.currentTime === lastT) return;
-  lastT = cam.currentTime;
+  if (handsPaused || !hl || cam.readyState < 2 || cam.currentTime === lastT || (vr.on && now - trackT < 45)) return;   // about 20 times a second is enough in VR and keeps the phone cool
+  trackT = now; lastT = cam.currentTime;
   try { res = hl.detectForVideo(cam, now); frames++; } catch {}
 }
 
@@ -990,7 +1119,7 @@ function dwell(dt, need){
 }
 function paintDwell(x, need){
   if (dwellT <= .03) return;
-  hx.beginPath(); hx.arc(x, cur.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, dwellT / need));
+  hx.beginPath(); hx.arc(...wp(x, cur.y), 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, dwellT / need));
   hx.strokeStyle = '#5ee0ff'; hx.lineWidth = 5; hx.stroke();
 }
 /* how far away the thing under the cursor is, so both eyes agree on where the cursor floats */
@@ -1001,7 +1130,7 @@ function cursorDist(){
 }
 const dwellNeed = () => hoverEl && hoverEl.classList.contains('key') ? .38 : hoverEl && hoverEl.classList.contains('app') ? .4 : .55;
 function pick(x, y){
-  const el = document.elementFromPoint(x + X0, y), b = el ? el.closest('[data-act]') : null;
+  const at = wp(x, y), el = document.elementFromPoint(at[0] + X0, at[1]), b = el ? el.closest('[data-act]') : null;
   if (b && b.closest('#vrUI')) return null;                    // those are for a real finger only
   if (b && mode !== 'ui' && !b.closest('#hud')) return null;   // drawing/game: screens ignore your hand
   return b;
@@ -1041,6 +1170,7 @@ function pinchEnd(){
    handCfg.pointer = which hand drives the cursor; more roles can be assigned later. */
 let swapLR = false; const handCfg = {pointer: 'R'}; let sides = '';
 function drawHand(P, size){
+  const side = P.side; if (lens.on){ P = P.map(p => wp(p[0], p[1])); P.side = side; }
   hx.beginPath(); PALM.forEach((i, k) => k ? hx.lineTo(...P[i]) : hx.moveTo(...P[i])); hx.closePath();
   hx.fillStyle = 'rgba(210,220,255,.18)'; hx.fill();
   hx.lineCap = hx.lineJoin = 'round';
@@ -1126,15 +1256,15 @@ function handle(dt){
   const hot = !!hoverEl || pinching || !!over, dx = disp(cursorDist());
   eachEye(hx, eye => {
     if (showSkel) hands.forEach(Q => drawHand(Q, dist(Q[0], Q[9])));
-    const cx = cur.x - (eye ? dx : 0), g = hx.createLinearGradient(P[0][0], P[0][1], cx, cur.y);
+    const at = wp(cur.x - (eye ? dx : 0), cur.y), wrist = wp(...P[0]), g = hx.createLinearGradient(...wrist, ...at);
     g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, hot ? 'rgba(94,224,255,.95)' : 'rgba(255,255,255,.8)');
-    if (!pointing){ hx.strokeStyle = g; hx.lineWidth = 3; hx.beginPath(); hx.moveTo(...P[0]); hx.lineTo(cx, cur.y); hx.stroke(); }
-    hx.beginPath(); hx.arc(cx, cur.y, pinching ? 9 : pointing ? 11 : 15, 0, 7);
+    if (!pointing){ hx.strokeStyle = g; hx.lineWidth = 3; hx.beginPath(); hx.moveTo(...wrist); hx.lineTo(...at); hx.stroke(); }
+    hx.beginPath(); hx.arc(...at, pinching ? 9 : pointing ? 11 : 15, 0, 7);
     hx.lineWidth = 3; hx.strokeStyle = mode === 'draw' ? penColor : hot ? '#5ee0ff' : '#fff'; hx.stroke();
     if (pinching){ hx.fillStyle = mode === 'draw' ? penColor : '#5ee0ff'; hx.fill(); }
-    paintDwell(cx, dwellNeed());
+    paintDwell(cur.x - (eye ? dx : 0), dwellNeed());
     if (palmT > .05 && !ringOn && palmPos){
-      hx.beginPath(); hx.arc(palmPos[0], palmPos[1], size * .7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, palmT / .9));
+      hx.beginPath(); hx.arc(...wp(...palmPos), size * .7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, palmT / .9));
       hx.strokeStyle = '#5ee0ff'; hx.lineWidth = 6; hx.stroke();
     }
   });
@@ -1151,7 +1281,8 @@ function morph(a, b, live){
   if (a.nodeType !== 1){ if (b.data !== a.data) b.data = a.data; return; }
   const own = a.hasAttribute('data-ownstyle'), frame = a.tagName === 'IFRAME';
   for (const {name, value} of a.attributes){
-    if ((own && name === 'style') || (frame && name === 'src' && !live) || (name === 'id' && b.id)) continue;
+    if ((own && name === 'style') || (name === 'id' && b.id)) continue;
+    if (frame && name === 'src' && !live){ if (!blank(b)) b.src = 'about:blank'; continue; }   // closed screen: unload the copy too
     if (b.getAttribute(name) !== value) b.setAttribute(name, value);
   }
   for (const {name} of [...b.attributes]) if (!a.hasAttribute(name) && !(own && name === 'style')) b.removeAttribute(name);
@@ -1169,31 +1300,41 @@ function mirror(a, b, isLive){
   const mo = new MutationObserver(rs => { if (rs.some(r => !(r.attributeName === 'style' && r.target.hasAttribute('data-ownstyle')))) morph(a, b, isLive()); });
   mo.observe(a, {subtree: true, childList: true, characterData: true, attributes: true}); mirrors.push(mo);
 }
+const VRW = 480;                                     // screens are this wide in VR, then scaled to their real size
 function enterVR(){
   if (vr.on || $('#start')) return;
   flatOff(); hideRing(); toggleMenu(false); setHover(null);
+  const main = !ps.element.hidden && castV.srcObject ? ps : vid;
+  vr.saved = panels.map(o => ({o, shut: o.element.hidden, pos: o.position.clone(), d: o.userData.dist, w: o.element.style.width}));
+  for (const o of panels) if (o !== main) BIG.includes(o) ? closeScreen(o) : o.element.hidden = true;   // start clean: just the main screen
+  for (const o of panels) if (!BIG.includes(o)) o.scale.setScalar(.7);   // keyboard, weather...: smaller but nearer, so they float in front
+  for (const o of BIG){ o.scale.setScalar(parseFloat(o.element.style.width) / VRW); o.element.style.width = VRW + 'px'; }
   vr.on = true; eyes = [camera, camRight]; document.body.classList.add('vr'); vrSystem(true);
-  $('#camR').srcObject = cam.srcObject; $('#camR').play().catch(() => {});
-  vr.saved = {pos: vid.position.clone(), d: vid.userData.dist};
-  resize(); updCam(); fitVid();
+  env.style.display = 'none';
+  const t = vrBackdrop().map; if (!t.value) t.value = new THREE.VideoTexture(cam);
+  resize(); updCam();
   mirror(hudEl, hudR, () => true);
   for (const o of panels){
     const m = o.mirror = document.createElement('div'); m.style.width = o.element.style.width; wr.appendChild(m);
     mirror(o.element, m, () => !o.element.hidden);
   }
-  const host = document.createElement('div'); vid.mirror.querySelector('.ytBox').appendChild(host); ytRightOn(host);
   const c = document.createElement('canvas'); c.width = 1280; c.height = 720; ps.mirror.querySelector('.scr').appendChild(c); castR = c.getContext('2d'); castR.drawImage(castC, 0, 0);
-  if (muted) ytSound(true);
-  showVrUI(); if (!needTap) toast(ori ? 'Look at a button for a second to press it' : 'Motion is off, so the view will not follow your head', 4000);
+  front(main);
+  if (main === vid && muted) ytSound(true);
+  showVrUI(); if (!needTap) toast(ori ? 'Look at a button to press it' : 'Motion is off, so the view will not follow your head', 4000);
 }
 function exitVR(){
   if (!vr.on) return;
-  vr.on = false; eyes = [camera]; document.body.classList.remove('vr'); vrSystem(false);
-  mirrors.splice(0).forEach(m => m.disconnect()); ytRightOff(); castR = null;
+  ytRightOff(); mirrors.splice(0).forEach(m => m.disconnect()); castR = null;
   wr.textContent = hudR.textContent = ''; for (const o of panels) o.mirror = null;
-  $('#camR').srcObject = null; hideRing(); toggleMenu(false); menu.style.transform = '';
-  vid.userData.dist = vr.saved.d; place(vid, vr.saved.pos, vr.saved.d); vr.saved = null;
-  setHover(null); resize();
+  vr.on = false; eyes = [camera]; document.body.classList.remove('vr'); vrSystem(false);
+  vrBackdrop().map.value.dispose();                 // give its memory back; it refills by itself next time
+  hideRing(); toggleMenu(false); menu.style.transform = '';
+  for (const {o, shut, pos, d, w} of vr.saved){                       // everything back to how it was
+    o.scale.setScalar(1); o.element.style.width = w; o.userData.dist = d; place(o, pos, d);
+    if (!shut) openScreen(o); else if (!o.element.hidden) BIG.includes(o) ? closeScreen(o) : o.element.hidden = true;
+  }
+  vr.saved = null; setHover(null); resize(); setWorld(world);
   if (vr.shot){ vr.shot = false; $('#shot').hidden = false; }
 }
 /* full screen, landscape and no screen dimming, where the phone allows it (iPhone Safari: use Add to Home Screen instead) */
@@ -1212,9 +1353,13 @@ async function vrSystem(on){
 async function keepAwake(){ if (vr.lock && !vr.lock.released) return; try { const l = await navigator.wakeLock.request('screen'); if (vr.on) vr.lock = l; else l.release(); } catch {} }
 document.addEventListener('visibilitychange', () => { if (vr.on && !document.hidden) keepAwake(); });
 document.addEventListener('fullscreenchange', () => { if (vr.on && vr.fs && !document.fullscreenElement) exitVR(); });
-/* YouTube straight ahead, filling about 70% of the view; again once the phone has been turned and slid in */
-function fitVid(){ vid.userData.dist = THREE.MathUtils.clamp(focal() * 760 / (.7 * W), 420, 3000); place(vid, fwd(), vid.userData.dist); }
-matchMedia('(orientation:landscape)').addEventListener('change', e => { if (e.matches) setTimeout(() => { if (vr.on){ resize(); fitVid(); } }, 700); });
+/* a screen straight ahead, as big as fits the lens comfortably; again once the phone has been turned and slid in */
+function fitScreen(o){
+  const k = o.scale.x, w = o.element.offsetWidth * k, h = o.element.offsetHeight * k;
+  o.userData.dist = THREE.MathUtils.clamp(focal() * Math.max(w / (.76 * W), h / (.72 * H)), 420, 4000); place(o, fwd(), o.userData.dist);
+}
+const fitMain = () => { const o = BIG.find(p => !p.element.hidden); if (o) fitScreen(o); };
+matchMedia('(orientation:landscape)').addEventListener('change', e => { if (e.matches) setTimeout(() => { if (vr.on){ resize(); fitMain(); } }, 700); });
 function lensGap(d){
   vr.sep = THREE.MathUtils.clamp(W + d, 240, Math.floor(innerWidth / 2)); try { localStorage.setItem('skv-vrsep', vr.sep); } catch {}
   resize(); showVrUI();
@@ -1225,7 +1370,8 @@ function gazeRing(){ showRing(W / 2, H / 2); if (vr.on){ ringDir = fwd(); ringKe
 function popups(){
   if (!vr.on) return;
   const at = dir => { const [x, y, z] = scrOf(dir.clone().multiplyScalar(HUD_D).add(camera.position)); return z > 1 ? [-9999, 0] : [x, y]; }, dx = disp(HUD_D);
-  const put = (el, t, x, y) => { el.style.transform = `translate(${x}px,${y}px) ${t}`; const m = hudR.querySelector('#' + el.id); if (m) m.style.transform = `translate(${x - dx}px,${y}px) ${t}`; };
+  const css = (x, y, t) => { const p = wp(x, y); return `translate(${p[0]}px,${p[1]}px) ${t}`; };
+  const put = (el, t, x, y) => { el.style.transform = css(x, y, t); const m = hudR.querySelector('#' + el.id); if (m) m.style.transform = css(x - dx, y, t); };
   if (ringOn){ if (ringDir) [ringX, ringY] = at(ringDir); put(ringEl, `scale(${ringK()})`, ringX, ringY); }
   if (!menu.hidden && menuDir) put(menu, 'scale(.62) translate(-50%,-50%)', ...at(menuDir));
 }
@@ -1240,7 +1386,7 @@ function gaze(dt){
   for (const o of panels) o.element.classList.remove('aim');
   eachEye(hx, eye => {
     const x = cur.x - (eye ? dx : 0);
-    hx.beginPath(); hx.arc(x, cur.y, hoverEl ? 5 : 3, 0, 7);
+    hx.beginPath(); hx.arc(...wp(x, cur.y), hoverEl ? 5 : 3, 0, 7);
     hx.fillStyle = hoverEl ? '#5ee0ff' : over === vid || over === ps ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.75)'; hx.fill();   // nearly invisible over a video
     paintDwell(x, GAZE);
   });
@@ -1266,9 +1412,10 @@ const yawOf = v => Math.atan2(-v.x, -v.z);
 const rel = v => v.clone().applyAxisAngle(UP, -homeYaw).toArray().map(n => Math.round(n));
 const abs = a => new THREE.Vector3().fromArray(a).applyAxisAngle(UP, homeYaw);
 function saveLayout(){
+  if (vr.on) return;                                 // VR rearranges the screens; keep the normal layout
   try {
-    const L = {world, yt: ytId, web: webHist[webHist.length - 1] || '', st: q(stocks, '.stf').getAttribute('src') || '', panels: {}, objs: [], strokes: []};
-    for (const [k, o] of Object.entries(NAMED)) { const v = o === vid && vr.saved; L.panels[k] = {p: rel(v ? v.pos : o.position), d: Math.round(v ? v.d : o.userData.dist), h: !!o.element.hidden}; }
+    const L = {world, yt: ytId, web: webHist[webHist.length - 1] || '', st: frameUrl(stocks), panels: {}, objs: [], strokes: []};
+    for (const [k, o] of Object.entries(NAMED)) L.panels[k] = {p: rel(o.position), d: Math.round(o.userData.dist), h: !!o.element.hidden};
     L.objs = objects.map(o => ({k: o.userData.kind, p: rel(o.position), s: +o.scale.x.toFixed(2), r: [+o.rotation.x.toFixed(2), +o.rotation.y.toFixed(2)]}));
     const keyOf = o => Object.keys(NAMED).find(k => NAMED[k] === o);
     L.strokes = !keepDraw ? [] : strokes.slice(-80).map(s => s.panel ? {c: s.c, on: keyOf(s.panel), pts: s.pts.map(v => v.toArray().map(n => Math.round(n)))} : {c: s.c, pts: s.pts.map(rel)});
@@ -1281,18 +1428,19 @@ function restoreLayout(){
   if (!L){ layout(); if (ytP) toast('Tap 🔊 (bottom left) for sound'); return false; }
   for (const [k, v] of Object.entries(L.panels || {})){
     const o = NAMED[k]; if (!o || !v.p) continue;
-    o.userData.dist = v.d || o.userData.dist; o.position.copy(abs(v.p)); o.lookAt(0, 0, 0); o.element.hidden = !!v.h;
+    o.userData.dist = v.d || o.userData.dist; o.position.copy(abs(v.p)); o.lookAt(0, 0, 0); o.element.hidden = !!v.h || (light && o !== vid && BIG.includes(o));
   }
   $('#bWx').textContent = wx.element.hidden ? 'Show weather' : 'Hide weather';
-  if (L.web){ webHist.push(L.web); q(web, '.wf').src = L.web; q(web, '.wOpen').href = L.web; }
-  if (L.st && !/NSE|BSE/.test(L.st)) q(stocks, '.stf').src = L.st;
+  if (L.web){ webHist.push(L.web); setFrame(web, L.web); q(web, '.wOpen').href = L.web; }
+  if (L.st && !/NSE|BSE/.test(L.st)) setFrame(stocks, L.st);
   if (!sp.element.hidden) spInit();
   if (L.yt && L.yt !== ytId) loadYT(L.yt);
   for (const d of L.objs || []){ const g = addObject(d.k); g.position.copy(abs(d.p)); g.scale.setScalar(d.s || .7); g.rotation.set(d.r[0], d.r[1], 0); }
   $('#bKeep').textContent = 'Keep drawings: ' + (keepDraw ? 'On' : 'Off');
   if (keepDraw) for (const s of L.strokes || []){ if (s.on){ if (NAMED[s.on]) strokes.push({c: s.c, panel: NAMED[s.on], pts: s.pts.map(a => new THREE.Vector3().fromArray(a))}); } else strokes.push({c: s.c, pts: s.pts.map(abs)}); }
   setWorld(L.world === 'space' ? 'space' : 'room');
-  if (ytP) toast('Welcome back. Tap 🔊 (bottom left) for sound');
+  if (light) toast('The phone ran out of memory last time, so I closed the extra screens', 6000);
+  else if (ytP) toast('Welcome back. Tap 🔊 (bottom left) for sound');
   return true;
 }
 
@@ -1325,7 +1473,7 @@ function snapshot(){
     x.fillStyle = '#fff'; x.font = `700 ${Math.max(12, Math.min(40, pw / 9))}px -apple-system,system-ui,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(label, cx, cy);
   }
-  renderGL(); eyeOf($('#gl')); eyeOf(fxc); eyeOf(hc);
+  lens.on = false; renderGL(true); eyeOf($('#gl')); drawFx(0); eyeOf(fxc); lens.on = vr.on; if (!vr.on) eyeOf(hc);
   x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(W - 128, H - 40, 116, 28);
   x.fillStyle = '#5ee0ff'; x.font = '700 15px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('SK Vision', W - 70, H - 25);
   const url = c.toDataURL('image/jpeg', .9);
@@ -1346,7 +1494,7 @@ function loop(now){
   const tips = handle(dt);
   if (touchTip) tips.push(touchTip);
   updGame(dt, tips); animObjects(dt, now / 1000);
-  if (world === 'space') eachEye(ex, drawEnv);
+  if (world === 'space' && !vr.on) eachEye(ex, drawEnv);
   drawFx(dt); popups(); renderGL(); renderPanels();
   if (now - fpsT > 1000){
     fps = frames; frames = 0; fpsT = now;
@@ -1362,11 +1510,17 @@ addEventListener('pointermove', e => { if (touchTip) touchTip = [e.clientX, e.cl
 addEventListener('pointerup', () => { touchTip = null; });
 
 /* ---------- start ---------- */
+/* When Safari kills the page (out of memory) there is no goodbye event, so this counter stays up. After one crash we start
+   with the extra screens closed, after two also without hand tracking. It resets after a clean exit or 3 good minutes. */
+let crashes = 0, running = false; try { crashes = +localStorage.getItem('skv-crash') || 0; } catch {}
+const light = crashes > 0, markRun = n => { try { localStorage.setItem('skv-crash', n); } catch {} };
+addEventListener('pagehide', () => markRun(0));
+document.addEventListener('visibilitychange', () => { if (running) markRun(document.hidden ? 0 : crashes + 1); });
 /* load the player now, so the tap on Start can already unlock it */
 { let id = ''; try { id = (JSON.parse(localStorage.getItem('skv-layout-v1')) || {}).yt; } catch {} loadYT(parseId(id) || 'aqz-KE-bpKQ', false); }
 async function start(inVR){
   const stEl = $('#st'), st = t => stEl.textContent = t, busy = b => { $('#go').disabled = $('#goVR').disabled = b; };
-  busy(true);
+  busy(true); running = true; markRun(crashes + 1); setTimeout(() => { crashes = 0; if (!document.hidden) markRun(1); }, 180000);
   if (ytReady) ytP.playVideo();                       // muted, behind this screen: a play() inside a real tap unlocks the player
   let ask; const full = () => { if (inVR) try { document.documentElement.requestFullscreen({navigationUI: 'hide'}).catch(() => {}); } catch {} };
   try {
@@ -1385,13 +1539,16 @@ async function start(inVR){
     st('Camera blocked. Open this link in Safari and allow camera access.'); busy(false); return;
   }
   loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);   // asks for location now, not once you wear the headset
-  st('Loading hand tracking (about 8 MB)…');
-  try { await loadHands(st); } catch { toast('Hand tracking failed to load. Finger taps still work'); }
+  if (crashes > 1) $('#bHands').hidden = false;      // look at buttons instead; Menu can turn hands back on
+  else {
+    st('Loading hand tracking (about 8 MB)…');
+    try { await loadHands(st); } catch { $('#bHands').hidden = false; toast('Hand tracking failed to load. Finger taps still work'); }
+  }
   $('#start').remove();
   if (ytReady) ytP.seekTo(0, true); ytPlay();
   layout(); requestAnimationFrame(loop);
   addEventListener('pagehide', saveLayout); document.addEventListener('visibilitychange', () => { if (document.hidden) saveLayout(); });
-  setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); if (inVR) enterVR(); }, 450);
+  setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); if (inVR) enterVR(); if (crashes > 1) toast('Hand tracking is off to save memory. Menu can turn it back on', 6000); }, 450);
   if (!motionOK) toast('Motion is off, so things will not stay put');
 }
 $('#go').addEventListener('click', () => start(false)); $('#goVR').addEventListener('click', () => start(true));
