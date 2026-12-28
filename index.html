@@ -789,21 +789,22 @@ const SITE = {
       if (d.event === 'ready' || d.method === 'ping'){ if (p.ready()) for (const e of ['play', 'playing', 'pause', 'ended', 'timeupdate', 'bufferstart', 'bufferend', 'seeked', 'error']) p.post({method: 'addEventListener', value: e}); return; }
       if (v.seconds != null) p.time(v.seconds);
       const n = {play: p.s === 1 ? 1 : 3, playing: 1, pause: 2, ended: 0, bufferstart: p.s === 1 ? 3 : null, bufferend: p.s === 3 ? 1 : null}[d.event]; if (n != null) p.set(n);
-      if (d.event === 'error' && v.method === 'play') p.ev.onAutoplayBlocked && p.ev.onAutoplayBlocked();
+      if (d.event === 'error') v.method === 'play' ? p.ev.onAutoplayBlocked && p.ev.onAutoplayBlocked() : v.name === 'PlaybackError' && p.fail();
     },
     do: {play: p => p.post({method: 'play'}), pause: p => p.post({method: 'pause'}), seek: (p, t) => p.post({method: 'setCurrentTime', value: t}), mute: (p, m) => p.post({method: 'setMuted', value: m})}},
   tiktok: {name: 'TikTok', src: l => `https://www.tiktok.com/player/v1/${l.id}?autoplay=1&muted=1&rel=0`,          // it ignores orders until it has played once, so it starts muted by itself
     on(p, d){
       if (!d['x-tiktok-player']) return;
       if (d.type === 'onPlayerReady') p.ready(); else if (d.type === 'onStateChange') p.set(d.value);
-      else if (d.type === 'onCurrentTime') p.time(d.value.currentTime); else if (d.type === 'onMute') p.m = !!d.value; else if (d.type === 'onError') p.ev.onError && p.ev.onError({data: 0});
+      else if (d.type === 'onCurrentTime') p.time(d.value.currentTime); else if (d.type === 'onMute') p.m = !!d.value; else if (d.type === 'onError') p.fail();
     },
     do: {play: p => p.post({'x-tiktok-player': true, type: 'play'}), pause: p => p.post({'x-tiktok-player': true, type: 'pause'}), seek: (p, t) => p.post({'x-tiktok-player': true, type: 'seekTo', value: t}), mute: (p, m) => p.post({'x-tiktok-player': true, type: m ? 'mute' : 'unMute'})}},
   twitch: {name: 'Twitch', src: l => `https://player.twitch.tv/?${l.id}&parent=${location.hostname}&autoplay=false&muted=true`,
     on(p, d){
-      if (d.namespace === 'twitch-embed' && d.eventName === 'ready') p.ready();
+      if (d.namespace === 'twitch-embed'){ if (d.eventName === 'ready') p.ready(); else if (d.eventName === 'error') p.fail(); }
       if (d.namespace !== 'twitch-embed-player-proxy' || d.eventName !== 'UPDATE_STATE') return;
-      const v = d.params || {}; if (v.currentTime != null) p.time(v.currentTime); if (v.muted != null) p.m = v.muted;
+      const v = d.params || {}; p.seen = p.seen || performance.now(); if (!p.up && performance.now() - p.seen > 1500) p.ready();      // "ready" does not always come
+      if (v.currentTime != null) p.time(v.currentTime); if (v.muted != null) p.m = v.muted;
       const n = {Idle: 2, Buffering: 3, Playing: 1, Ended: 0}[v.playback]; if (n != null) p.set(n);
     },
     do: {play: p => twt(p, 3), pause: p => twt(p, 2), seek: (p, t) => twt(p, 4, t), mute: (p, m) => twt(p, 10, m)}},
@@ -825,10 +826,10 @@ const SITE = {
         FB.Event.subscribe('xfbml.ready', m => {
           if (m.type !== 'video' || m.id !== id || p.dead) return; const v = p.v = m.instance;
           for (const [e, n] of [['startedPlaying', 1], ['paused', 2], ['finishedPlaying', 0], ['startedBuffering', 3], ['finishedBuffering', 1]]) v.subscribe(e, () => p.set(n));
-          v.subscribe('error', () => p.ev.onError && p.ev.onError({data: 0})); p.poll = setInterval(() => p.time(v.getCurrentPosition()), 250); p.ready();
+          v.subscribe('error', () => p.fail()); p.poll = setInterval(() => p.time(v.getCurrentPosition()), 250); p.ready();
         });
         FB.XFBML.parse(host.parentElement);
-      }, () => p.ev.onError && p.ev.onError({data: 0}));
+      }, () => p.fail());
     },
     do: {play: p => p.v.play(), pause: p => p.v.pause(), seek: (p, t) => p.v.seek(t), mute: (p, m) => m ? p.v.mute() : p.v.unmute()}},
   /* a plain video file: one hidden <video>, painted into both eyes, so they can never differ */
@@ -844,7 +845,7 @@ const SITE = {
         requestAnimationFrame(paint);
       };
       v.onloadeddata = () => { if (p.ready()) paint(); }; v.onplaying = () => p.set(1); v.onpause = () => p.set(v.ended ? 0 : 2); v.onwaiting = () => p.set(3); v.onended = () => p.set(0);
-      v.onerror = () => !p.dead && p.ev.onError && p.ev.onError({data: 0});
+      v.onerror = () => p.fail();
       if (!/\.m3u8$/i.test(new URL(p.l.id).pathname) || v.canPlayType('application/vnd.apple.mpegurl')){ v.src = p.l.id; v.load(); }
       else loadScript('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.light.min.js').then(() => { if (p.dead) return; p.hls = new Hls(); p.hls.on(Hls.Events.ERROR, (_, e) => e.fatal && v.onerror()); p.hls.loadSource(p.l.id); p.hls.attachMedia(v); }, () => v.onerror());
     },
@@ -863,6 +864,7 @@ class Ext {
   }
   post(m){ if (this.f.contentWindow) this.f.contentWindow.postMessage(m, new URL(this.f.src).origin); }
   ready(){ if (this.up || this.dead) return false; this.up = true; setTimeout(() => !this.dead && this.ev.onReady({target: this})); return true; }
+  fail(){ const t = performance.now(); if (this.dead || t - (this.failT || -1e5) < 8000) return; this.failT = t; this.ev.onError && this.ev.onError({data: 0}); }     // players repeat their errors
   order(k, a){ if (this.up && !this.dead && this.d.do) this.d.do[k](this, a); }
   time(t){ if (typeof t !== 'number') return; const on = this.s === 3 && t > this.t + .01; this.t = t; this.at = performance.now(); if (on) this.set(1); }
   set(s){
