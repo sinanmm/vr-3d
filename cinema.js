@@ -59,7 +59,7 @@ export async function createCinema({THREE, gl, lensU, LENS_GLSL, low = false, on
   }
   function collect(){
     if (!fence) return; const s = g.clientWaitSync(fence, 0, 0); if (s === g.TIMEOUT_EXPIRED) return; g.deleteSync(fence); fence = null; if (s === g.WAIT_FAILED) return;
-    g.bindBuffer(g.PIXEL_PACK_BUFFER, pbo); g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, raw); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); if (film.tex) for (let i = 0, k = 0; k < want.length; i += 4){ for (let c = 0; c < 3; c++, k++){ const v = raw[i + c] / 255; want[k] = v * v; } } fresh = true;
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, pbo); g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, raw); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); if (film.tex && !st.seen) look(); if (film.tex) for (let i = 0, k = 0; k < want.length; i += 4){ for (let c = 0; c < 3; c++, k++){ const v = raw[i + c] / 255; want[k] = v * v; } } fresh = true;
   }
   const bigA = new Float32Array(MW * MH * 3), bigB = new Float32Array(MW * MH * 3), KER = [.4, .24, .06];
   function blur(a, t, st){                                   // both directions, 5 taps, st dots apart
@@ -218,12 +218,12 @@ const vec3 ALB[${names.length}] = vec3[](${list((n, i) => `vec3(${H.alb[i].map(f
 
   /* ---------- the film ---------- */
   const black = keep(new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)); black.needsUpdate = true; U.map.value = black;
-  const st = {video: null, own: false, live: false, url: '', name: '', blind: 0, vfc: 0, dirty: false, small: null};
+  const st = {video: null, own: false, live: false, url: '', name: '', blind: 0, vfc: 0, dirty: false, small: null, rt: null, seen: false, tries: 0, n: 0, m: 0, wide: false, calm: false, last: 0, fix: null};
   function fitFilm(){ const v = st.video, a = v && v.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9, s = SW / SH; U.fit.value.set(a < s ? s / a : 1, a > s ? a / s : 1); }
   function dropFilm(){
     const v = st.video; if (!v) return; if (st.vfc && v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(st.vfc); st.vfc = 0; sound.off(); st.video = null;
     if (st.own){ v.pause(); v.removeAttribute('src'); v.load(); v.remove(); } if (st.url){ URL.revokeObjectURL(st.url); st.url = ''; } st.own = false;
-    if (film.tex){ film.tex.dispose(); film.tex = null; } st.small = null; U.map.value = black; U.gain.value = 0; want.fill(0); fresh = true;
+    if (st.fix){ st.fix.stop(); st.fix = null; } if (st.rt){ st.rt.dispose(); st.rt = null; } if (film.tex){ film.tex.dispose(); film.tex = null; } st.small = null; st.seen = false; st.tries = st.n = st.m = upMs = 0; U.map.value = black; U.gain.value = 0; want.fill(0); fresh = true;
   }
   const CODES = {1: 'Loading was stopped', 2: 'The file could not be read', 3: 'This video is damaged, or your phone cannot decode it', 4: 'Your browser cannot play this kind of video'};
   /* what: {video, own, url, name, file}. own: this video belongs to the cinema and is thrown away with everything it holds */
@@ -232,22 +232,41 @@ const vec3 ALB[${names.length}] = vec3[](${list((n, i) => `vec3(${H.alb[i].map(f
     const t = film.tex = new THREE.Texture(v); t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.isVideoTexture = true; t.update = () => {};      // frame() decides when it is uploaded
     const tick = () => { if (st.video !== v) return; st.dirty = true; st.vfc = v.requestVideoFrameCallback(tick); }; if (v.requestVideoFrameCallback) st.vfc = v.requestVideoFrameCallback(tick);
     return new Promise((ok, no) => {
-      const alive = () => st.video === v, bad = m => { if (!alive()) return no(new Error('')); dropFilm(); no(new Error(m)); };
-      const failed = () => bad((CODES[v.error && v.error.code] || CODES[4]) + (what.file && (!v.error || v.error.code >= 3) ? '. Try an MP4 (H.264) copy of it' : ''));
-      const ready = () => { if (!alive()) return no(new Error('')); if (!v.videoWidth) return bad('Your phone can play the sound of this file, but not its picture. Try an MP4 (H.264) copy of it'); fitFilm(); st.dirty = true; ok(v); };
-      v.addEventListener('resize', () => alive() && fitFilm()); v.addEventListener('error', failed);
-      if (v.error) return failed(); if (v.readyState >= 2) return ready(); v.addEventListener('loadeddata', ready, {once: true});
+      let done = false, fixing = false, slow = 0; const alive = () => st.video === v, end = f => { done = true; clearTimeout(slow); f(); };
+      const bad = m => { if (done){ if (alive()){ dropFilm(); onNote(m); } return; } end(() => { if (!alive()) return no(new Error('')); dropFilm(); no(new Error(m)); }); };
+      /* the browser says no. Often only the wrapper is the problem (MKV, HEVC labelled "hev1"), so put the same picture into another one, once */
+      const retry = why => {
+        if (fixing || !alive()) return; if (!what.file || st.fix) return bad(why); fixing = true; onNote('Getting this film ready for your phone…');
+        import('./cinema-remux.js').then(m => alive() && m.rewrap(what.file, v, () => bad('This film is damaged, or your phone cannot play it'))).then(f => { fixing = false; if (!f) return; if (!alive()) return f.stop(); st.fix = f; if (f.note) onNote(f.note); if (v.error) failed(); else if (v.readyState >= 2) ready(); }).catch(e => { fixing = false; bad(e.friendly ? e.message : why); });
+      };
+      const failed = () => retry((CODES[v.error && v.error.code] || CODES[4]) + (what.file && (!v.error || v.error.code >= 3) ? '. Try an MP4 (H.264) copy of it' : ''));
+      const ready = () => { if (done || fixing) return; if (!alive()) return end(() => no(new Error(''))); if (!v.videoWidth) return retry('Your phone can play the sound of this file, but not its picture. Try an MP4 (H.264) copy of it'); fitFilm(); st.dirty = true; end(() => ok(v)); };
+      slow = setTimeout(() => alive() && onNote('Still loading. Very large films can take a moment'), 9000);
+      v.addEventListener('resize', () => alive() && fitFilm()); v.addEventListener('error', failed); v.addEventListener('loadeddata', ready);
+      if (v.error) failed(); else if (v.readyState >= 2) ready();
     });
   }
-  let upMs = 0;
+  /* Films up to about 2.5K go to the graphics chip as they are. 4K goes there once per picture and is made smaller on the chip: the cinema screen covers
+     some 700 dots per eye, so 1920 show all of it, without flicker. A phone that cannot do that (error, black picture, too slow) gets it through a canvas */
+  let upMs = 0; const long = v => Math.max(v.videoWidth, v.videoHeight), sized = (v, m) => { const k = Math.min(1, m / long(v)); return [Math.round(v.videoWidth * k), Math.round(v.videoHeight * k)]; };
+  const maxTex = Math.min(4096, gl.capabilities.maxTextureSize), copyM = keep(new THREE.ShaderMaterial({uniforms: {t: {value: null}}, depthTest: false, depthWrite: false, vertexShader: FS, fragmentShader: 'uniform sampler2D t; varying vec2 v; void main(){ gl_FragColor = vec4(texture2D(t, v).rgb, 1.); }'}));
+  function viaCanvas(v, m){ const c = document.createElement('canvas'); [c.width, c.height] = sized(v, m); st.small = c.getContext('2d', {alpha: false}); film.tex.dispose(); film.tex.image = c; if (st.rt){ st.rt.dispose(); st.rt = null; } upMs = st.m = 0; st.dirty = true; }
+  function look(){                                           // has a picture arrived at all? Only a really black film may stay black
+    let m = 0; for (let i = 0; i < raw.length; i++) if (i % 4 < 3 && raw[i] > m) m = raw[i]; if (m > 8){ st.seen = true; return; } const v = st.video; if (!v || st.small || st.tries++ % 12) return;
+    try { const c = document.createElement('canvas'); c.width = 16; c.height = 9; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(v, 0, 0, 16, 9); const d = x.getImageData(0, 0, 16, 9).data; for (let i = 0; i < d.length; i++) if (i % 4 < 3 && d[i] > 40) return viaCanvas(v, low ? 1280 : 1920); } catch {}
+  }
   function frame(){                                          // a new picture of the film -> texture, once for both eyes
-    const v = st.video; if (!v || v.readyState < 2 || !v.videoWidth) return; if (!v.requestVideoFrameCallback) st.dirty = !v.paused || st.dirty; if (!st.dirty || fence && upMs > 9) return; st.dirty = false; const t0 = performance.now();
-    if (Math.max(v.videoWidth, v.videoHeight) > 4096 || st.small || (upMs > 11 && v.videoWidth > 2000)){          // too big or too slow for this phone: shrink it first
-      if (!st.small){ const k = 1920 / Math.max(v.videoWidth, v.videoHeight), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); st.small = c.getContext('2d', {alpha: false}); film.tex.dispose(); film.tex.image = c; upMs = 0; }
-      st.small.drawImage(v, 0, 0, st.small.canvas.width, st.small.canvas.height);
-    }
+    const v = st.video; if (!v || v.readyState < 2 || !v.videoWidth) return; if (!v.requestVideoFrameCallback) st.dirty = !v.paused || st.dirty; if (!st.dirty || fence && upMs > 9) return;
+    const L = long(v), t0 = performance.now(); if (st.calm && L > 2600 && t0 - st.last < 30) return; st.dirty = false; st.last = t0;      // a struggling phone: 30 pictures a second are enough
+    if (!st.small){ if (L > maxTex || L > 2600 && low || st.m > 4 && upMs > 11 && L > 1300) viaCanvas(v, low ? 1280 : 1920); } else if (st.m > 4 && upMs > 12 && Math.max(st.small.canvas.width, st.small.canvas.height) > 1300) viaCanvas(v, 1280);
+    if (st.small){ st.dirty = false; st.small.drawImage(v, 0, 0, st.small.canvas.width, st.small.canvas.height); } const check = st.n++ < 3 && !st.small; if (check) while (g.getError());
     film.tex.needsUpdate = true; try { gl.initTexture(film.tex); } catch (e){ dropFilm(); onNote('This site does not allow its video on the cinema screen'); return; }
-    U.map.value = film.tex; U.gain.value = 1; upMs += (performance.now() - t0 - upMs) * .1; measure();
+    if (check && g.getError()) return viaCanvas(v, low ? 1280 : 1920);
+    if (!st.small && L > 2600){
+      const [w, h] = sized(v, st.wide ? 2560 : 1920); if (!st.rt || st.rt.width !== w || st.rt.height !== h){ if (st.rt) st.rt.dispose(); st.rt = new THREE.WebGLRenderTarget(w, h, {depthBuffer: false, generateMipmaps: false}); }
+      copyM.uniforms.t.value = film.tex; oQuad.material = copyM; gl.setRenderTarget(st.rt); gl.render(oScene, oCam); gl.setRenderTarget(null);
+    }
+    U.map.value = st.rt ? st.rt.texture : film.tex; U.gain.value = 1; if (st.m++) upMs += (performance.now() - t0 - upMs) / Math.min(st.m - 1, 8); measure();      // the first one on a new way is always slow
   }
 
   /* ---------- sound: two speakers behind the screen, a little echo of the hall ---------- */
@@ -278,11 +297,11 @@ const vec3 ALB[${names.length}] = vec3[](${list((n, i) => `vec3(${H.alb[i].map(f
     set yaw(a){ yaw = a; lastV.set(9, 9, 9); }, get yaw(){ return yaw; }, get house(){ return house; }, set lod(k){ lodK = k; lastV.set(9, 9, 9); }, get lod(){ return lodK; },
     /* blind: a player we may not look into (YouTube ...). Then the screen gives a plain, even light of that strength */
     blind(k){ if (st.video || st.blind === k) return; st.blind = k; for (let i = 0; i < want.length; i += 3){ want[i] = k * .92; want[i + 1] = k * .97; want[i + 2] = k * 1.05; } fresh = true; },
-    set lights(k){ houseTo = k; }, beam(on){ beamM.visible = on; },
+    set lights(k){ houseTo = k; }, set calm(k){ st.calm = k; }, beam(on){ beamM.visible = on; },
     /* the picture on the way through the chip: call once per frame before draw() */
     update(dt, time){ U.time.value = time % 1000; collect(); frame(); relight(dt); },
     draw(eyes, place, {preview = false} = {}){              // eyes: the app's cameras; place(i): sets the part of the canvas for eye i
-      yawQ.setFromAxisAngle(upV, -yaw); const n = eyes.length; let half = 0;
+      yawQ.setFromAxisAngle(upV, -yaw); const n = eyes.length; let half = 0; if (st.wide !== preview){ st.wide = preview; if (st.rt) st.dirty = true; }
       eyes.forEach((c, i) => { const k = cams[i]; k.fov = c.fov; k.aspect = c.aspect; k.near = .08; k.far = 48; k.updateProjectionMatrix(); k.quaternion.copy(yawQ).multiply(c.quaternion); k.position.set(n > 1 ? (i ? IPD : -IPD) / 2 : 0, 0, 0).applyQuaternion(k.quaternion).add(eye); k.updateMatrix(); k.matrixWorld.copy(k.matrix); k.matrixWorldInverse.copy(k.matrix).invert(); const t = Math.tan(k.fov * Math.PI / 360); half = Math.atan(t * Math.hypot(1, c.aspect)) * (n > 1 ? 1.12 : 1); });
       choose(cams[0], half); const q = cams[0].quaternion; lookV.set(0, 0, -1).applyQuaternion(q); const a = lookV.x, b = lookV.y, c = lookV.z; lookV.set(0, 1, 0).applyQuaternion(q); sound.head(a, b, c, lookV.x, lookV.y, lookV.z);
       stat.calls = stat.tris = 0; const count = () => { stat.calls += gl.info.render.calls; stat.tris += gl.info.render.triangles; };

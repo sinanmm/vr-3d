@@ -2098,7 +2098,7 @@ function cineAim(){
 function cineFilm(what){
   const v = document.createElement('video'), file = what instanceof Blob, url = file ? URL.createObjectURL(what) : '';
   v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.disableRemotePlayback = true; v.style.cssText = castV.style.cssText; document.body.appendChild(v);
-  if (!file) v.crossOrigin = 'anonymous'; v.src = file ? url : what.url; return {video: v, url, file, own: true, name: what.name || 'Video'};
+  if (!file) v.crossOrigin = 'anonymous'; v.src = file ? url : what.url; return {video: v, url, file: file && what, own: true, name: what.name || 'Video'};
 }
 function cineUnlock(v){ v.play().then(() => { if (!v.dataset.go) v.pause(); }).catch(e => { if (e.name === 'NotAllowedError' && !$('#start')){ cineNeed = 'play'; toast('Tap the screen once to start the film', 9000); } }); }
 function cineAudio(){
@@ -2111,7 +2111,7 @@ function cinePick(){
   cineNeed = ''; toggleMenu(false); vr.fs = false; movie.click();                     // vr.fs: choosing a file ends full screen, that must not end VR
 }
 movie.addEventListener('change', () => {
-  const f = movie.files[0]; movie.value = ''; if (!f) return;
+  const f = movie.files[0]; movie.value = ''; if (!f) return; if (f.size < 2000) return ($('#start') ? t => { $('#st').textContent = t; } : t => toast(t, 9000))('Your phone could not hand over this video. In Photos tap Share, Save to Files, then choose it from Files here');
   if (!$('#start')) return cineGo(f);
   if (cineFirst) cineThrow(cineFirst); cineFirst = cineFilm(f); cineHall().catch(() => { hallP = null; });
   $('#st').textContent = `“${f.name.slice(0, 40)}” is ready. Now tap Start, or Start in VR headset`; $('#goCine').textContent = 'Choose another video';
@@ -2131,7 +2131,7 @@ async function cineGo(what, orElse){
 async function cineStart(){
   const v = cineVid(); if (!v) return; if (v.ended) v.currentTime = 0; v.muted = false; cineNeed = '';
   if (!cineYawed){ cineYawed = true; const a = yawOf(flatFwd()); if (Math.cos(a - cine.yaw) < .9) cineCentre(); }
-  try { await v.play(); cineShow(3500); } catch (e){ if (v === cineVid() && e.name === 'NotAllowedError'){ cineNeed = 'play'; toast('Tap the screen once to start the film', 9000); } }
+  try { await v.play(); cineShow(3500); if (/^(Tap the screen once to|Getting this film|Still loading)/.test($('#toast').textContent)) $('#toast').style.opacity = 0; } catch (e){ if (v === cineVid() && e.name === 'NotAllowedError'){ cineNeed = 'play'; toast('Tap the screen once to start the film', 9000); } }
 }
 /* the next real tap, when a phone asked for one */
 function cineTap(){ const n = cineNeed; cineNeed = ''; cineAudio(); if (n === 'file') cinePick(); else cineStart(); }
@@ -2159,7 +2159,7 @@ function cineBar(now){
 /* keep it smooth: if this phone cannot keep up, use fewer pixels and simpler far seats. If that does not help (Low Power Mode shows 30 pictures a second whatever you do), go back */
 function cineSmooth(now){
   const Q = cineQ, dt = Math.min(1, (now - (Q.last || now)) / 1000); Q.last = now; if (document.hidden || Q.lock) return; Q.t += dt; if (Q.t > 0) Q.n++; if (Q.t < 2.5) return; const ms = Q.t / Q.n * 1000; Q.t = Q.n = 0;
-  const set = s => { Q.step = s; gl.setPixelRatio(DPR * [1, .85, .72, .6][s]); cine.lod = (light ? .72 : 1) * [1, .85, .7, .6][s]; cine.beam(s < 2); };
+  const set = s => { Q.step = s; gl.setPixelRatio(DPR * [1, .85, .72, .6][s]); cine.lod = (light ? .72 : 1) * [1, .85, .7, .6][s]; cine.beam(s < 2); cine.calm = s > 0; };
   if (Q.was && ms > Q.was * .93){ set(Q.step - 1); Q.lock = true; return; }      // no real gain
   if (ms > 19.5 && Q.step < 3){ Q.was = ms; set(Q.step + 1); Q.t = -1; } else Q.was = 0;
 }
