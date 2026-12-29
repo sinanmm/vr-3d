@@ -105,7 +105,26 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 #start ul{margin:0 0 22px;padding-left:20px;color:#c3cce0}
 #go{width:100%;min-height:58px;font-size:19px;background:var(--acc);color:#001018;border:0}
 #st{margin-top:14px;font-size:15px;color:#9fe9ff;min-height:22px}
-#goVR{width:100%;min-height:58px;font-size:19px;margin-top:10px}
+#goVR,#goCine{width:100%;min-height:58px;font-size:19px;margin-top:10px}
+#goCine{background:linear-gradient(100deg,#6d0f16,#b3261c);border-color:rgba(255,190,150,.35)}
+/* cinema: the hall is drawn in #gl, behind the windows */
+body.cine #gl{z-index:1}
+body.cine #cam,body.cine #env{visibility:hidden}
+body.cine #chip,body.cine #shotBtn,body.cine #sndBtn{display:none}
+body.cine #vrBtn{left:14px!important}
+body.cine #vrBtn,body.cine #menuBtn{transition:opacity .4s}
+body.cine.film #vrBtn,body.cine.film #menuBtn{opacity:0;pointer-events:none}
+body.cine .docked{background:none;border-color:transparent;box-shadow:none;outline:0}
+body.cine .docked .bar,body.cine .docked .grab,body.cine .docked .vbar,body.cine .docked .pctl{display:none!important}
+.cbar{padding:14px 16px;border-radius:24px}
+.cbar .cTop{display:flex;gap:12px;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:600;margin:0 2px 8px}
+.cbar .cName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cbar .cTime{flex:none;opacity:.8;font-variant-numeric:tabular-nums}
+.cbar .cSeek{display:flex;margin-bottom:8px}.cbar .cSeek[hidden]{display:none}
+.panel.cbar .cSeek button,body.vr .panel.cbar .cSeek button{flex:1;min-width:0;min-height:34px;padding:0;border:0;border-radius:0;background:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.28)) center/100% 7px no-repeat;transform:none}
+.panel.cbar .cSeek button.on,body.vr .panel.cbar .cSeek button.on{background-image:linear-gradient(#fff,#fff)}
+.panel.cbar .cSeek button.hover,body.vr .panel.cbar .cSeek button.hover{background-size:100% 20px}
+.panel.cbar .bar{gap:6px;margin-top:6px;flex-wrap:nowrap}.panel.cbar .bar button{min-height:46px;padding:0 14px;font-size:15px}
 /* ---------- VR headset (Cardboard) view: left eye = the normal page, right eye = a live copy ---------- */
 #worldR,#hudR,#vrUI,#lensMask,#rotate{display:none}
 body:not(.vr) .vrOnly,body.vr .noVR{display:none!important}
@@ -208,6 +227,8 @@ body.vr #vrUI{display:block}
   <div id="toast"></div>
   <div id="ring" data-ownstyle hidden></div>
   <div id="menu" data-ownstyle hidden>
+    <h3>Virtual theatre</h3>
+    <div class="row"><button data-act="cineFile">Watch in Virtual Theatre</button><button data-act="cineHere">Just open the cinema</button></div>
     <h3>Videos from any site</h3>
     <div class="row"><button data-act="link">Paste a video link</button><button data-act="edge">Fix black strip</button></div>
     <h3>VR headset<span id="camName" class="vrOnly"></span></h3>
@@ -215,7 +236,7 @@ body.vr #vrUI{display:block}
     <h3 class="noVR">Play</h3>
     <div class="row noVR"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button></div>
     <h3>World</h3>
-    <div class="row"><button data-act="room" id="bRoom" class="sel">My room</button><button data-act="space" id="bSpace">Space</button></div>
+    <div class="row"><button data-act="room" id="bRoom" class="sel">My room</button><button data-act="space" id="bSpace">Space</button><button data-act="cineHere" id="bCine">Cinema</button></div>
     <h3 class="noVR">PS5 cast</h3>
     <div class="row noVR"><input id="castCode" placeholder="4-digit code from Mac" inputmode="numeric" maxlength="4" autocomplete="off"><button data-act="castGo">Connect</button></div>
     <h3 class="noVR">Browser</h3>
@@ -250,6 +271,8 @@ body.vr #vrUI{display:block}
   <p><b>Both eyes:</b> YouTube, Vimeo, TikTok, Twitch, Facebook, Streamable, video files (.mp4, .mov, .m3u8)<br><b>Left eye only:</b> Instagram, X, Dailymotion, Google Drive, other sites<br><b>Not possible:</b> Netflix, Prime Video, Hotstar (copy protection)</p>
 </form></div>
 
+<input id="movie" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv" hidden>
+
 <div id="start">
   <div class="card"><div>
     <h1>SK <span>Vision</span></h1>
@@ -262,6 +285,7 @@ body.vr #vrUI{display:block}
     </ul></div><div>
     <button id="go">Start</button>
     <button id="goVR">Start in VR headset</button>
+    <button id="goCine">Watch in Virtual Theatre</button>
     <input id="startLink" type="text" inputmode="url" placeholder="Video link (optional)" aria-label="Video link (optional)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div id="st"></div>
   </div></div>
@@ -284,7 +308,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const IPD = 63, HUD_D = 1500;
 const vr = {on: false, sep: 0, zoom: 1, saved: null, fs: false, lock: null, shot: false};
 try { vr.sep = +localStorage.getItem('skv-vrsep') || 0; vr.zoom = +localStorage.getItem('skv-zoom2') || 1; } catch {}
-let X0 = 0;
+let X0 = 0, hallOn = false;                          // hallOn: you are in the cinema
 /* Cardboard lenses bend the picture outwards, so everything is drawn bent inwards by the same amount (the curved shape
    you see on the phone) and looks straight through the lens. Numbers: Google Cardboard, lens 42 mm above the screen. */
 const lens = {on: false, k1: .441, k2: .156, L: 42 * 6.1, g: 1};
@@ -323,7 +347,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(800, 160
 const trueF = () => lens.L / lens.g;
 let camTan = .649;
 function viewFov(){
-  if (!vr.on) return 66;
+  if (!vr.on) return hallOn ? Math.min(80, THREE.MathUtils.radToDeg(2 * Math.atan(.95 * H / W))) : 66;      // the cinema screen fills most of the width
   let f = trueF();
   if (world === 'room' && cam.videoWidth){ const vw = cam.videoWidth, vh = cam.videoHeight, t = camTan * vh / Math.max(vw, vh); f = Math.max(f, H / (t > .85 ? 2 : 3) / t) * vr.zoom; }
   return THREE.MathUtils.radToDeg(2 * Math.atan(H / 2 / f));
@@ -417,6 +441,7 @@ function glass(key, o, x, y, w, h, rad){
   m.matrix.copy(o.matrixWorld).multiply(bz.makeTranslation(x + w / 2 - el.offsetWidth / 2, el.offsetHeight / 2 - y - h / 2, -2)).multiply(bz.makeScale(w, h, 1));
 }
 function renderGL(plain){
+  const hall = hallOn, part = i => { gl.setViewport(X0 + i * W, 0, W, H); gl.setScissor(X0 + i * W, 0, W, H); };
   if (vr.on && !plain){
     const b = vrBackdrop(), [cw, ch] = camSize();
     b.room.visible = world === 'room' && !!b.map.value; b.sky.visible = b.dots.visible = world === 'space'; b.isRoom.value = world === 'room' ? 1 : 0; b.crop.value.set(W / cw, H / ch);
@@ -425,17 +450,19 @@ function renderGL(plain){
     if (!panelsAway()) for (const o of panels){
       const el = o.element; if (el.hidden || !el.offsetWidth) continue;
       o.updateMatrixWorld();
-      if (o === vid){                                 // the video gets a thin frame, its buttons a bar of their own
+      if (o.userData.docked) continue;
+        if (o === vid){                                 // the video gets a thin frame, its buttons a bar of their own
         const s = q(vid, '.ytBox'), r = q(vid, '.bar'), k = r.firstElementChild, z = q(vid, '.muteB');
         glass(s, o, s.offsetLeft - 12, s.offsetTop - 12, s.offsetWidth + 24, s.offsetHeight + 24, 30);
         glass(r, o, k.offsetLeft - 16, r.offsetTop - 12, z.offsetLeft + z.offsetWidth - k.offsetLeft + 32, r.offsetHeight + 24, 99);
       } else glass(o, o, 0, 0, el.offsetWidth, el.offsetHeight, 34);
     }
     gl.autoClear = false; gl.setScissorTest(false); gl.setClearColor(0x000000, 1); gl.clear();
-  } else { gl.autoClear = true; gl.setClearColor(0x000000, 0); }
+  } else { gl.autoClear = !hall; gl.setClearColor(0x000000, hall ? 1 : 0); if (hall){ gl.setScissorTest(false); gl.clear(); } }
   gl.setScissorTest(true); lensU.uOn.value = lens.on ? 1 : 0;
+  if (hall && cine) cine.draw(eyes, part, {preview: !vr.on && !plain && !cineQ.step});
   eyes.forEach((c, i) => {
-    gl.setViewport(X0 + i * W, 0, W, H); gl.setScissor(X0 + i * W, 0, W, H);
+    part(i); if (hall) gl.clearDepth();
     if (vr.on && !plain) gl.render(vrScene, c);
     gl.render(glScene, c);
   });
@@ -481,6 +508,7 @@ function panelCss(o, c){
     const k = Math.min(W * .96 / w, (H - 220) / h); return {t: `translate(${W / 2 - w * k / 2}px,${H / 2 + 20 - h * k / 2}px) scale(${k})`, z: 1};
   }
   if (!w || panelsAway()) return null;
+  if (o === cbar && !vr.on) return {t: `translate(${(W - w) / 2}px,${H - h - (W > 800 ? 14 : 88)}px)`, z: 30000};      // normal view: the controls stay at the bottom, for your thumb
   /* the flat video cannot follow the lens curve everywhere: in VR make it exact for the half of the window nearest to where you look */
   let x0 = -.5, x1 = .5, y0 = -.5, y1 = .5;
   if (o === vid && vr.on){
@@ -672,6 +700,8 @@ function openScreen(o){
   else if (o === vid){ if (!ytP) loadYT(ytId, false); if (vr.on) ytRightOn(); if (o.userData.resume){ o.userData.resume = false; ytPlay(); } fitPlayers(); }
 }
 function front(o, yOff = 0, yaw = 0){
+  if (world === 'cinema' && o === ps && castV.srcObject){ toggleMenu(false); return cineGo({video: castV, name: 'PS5'}); }
+  if (world === 'cinema' && o === vid && cine) cine.drop();
   openScreen(o); toggleMenu(false);
   if (vr.on) return fitScreen(o);
   const d = fwd().applyAxisAngle(UP, yaw); d.y += yOff; place(o, d.normalize(), o.userData.dist); }
@@ -705,6 +735,7 @@ function layout(){
   place(wx, f.clone().applyAxisAngle(UP, 0.6).add(new THREE.Vector3(0, -.2, 0)), wx.userData.dist);
 }
 function resizeP(o, k){
+  if (o.userData.docked) return;
   if (vr.on) return o.scale.setScalar(THREE.MathUtils.clamp(o.scale.x / k, o.userData.fit * .5, o.userData.fit * 2));   // in VR the window grows, it does not come closer
   o.userData.dist = THREE.MathUtils.clamp(o.userData.dist * k, 420, 3000); place(o, o.position.clone(), o.userData.dist); }
 
@@ -1106,6 +1137,7 @@ function linkSheet(on){
 }
 async function playLink(text){
   const l = await findVideo(text, t => { $('#linkMsg').textContent = t; }); if (!l) return;
+  if (world === 'cinema' && l.k === 'file'){ linkSheet(false); return cineGo({url: l.key, name: l.key.split('/').pop().split('?')[0]}, () => { loadYT(l); front(vid); needTap = 'sound'; toast('Tap the screen once for sound', 8000); }); }
   const same = ytReady && l.k === 'yt' && ytL.k === 'yt'; linkSheet(false); vid.userData.resume = false; loadYT(l); front(vid);
   if (l.basic) return byHand();
   if (same && muted) ytSound(true); else if (!same){ needTap = 'sound'; toast('Tap the screen once for sound', 8000); } else toast('Playing');
@@ -1145,9 +1177,10 @@ function drawEnv(){
   ex.globalAlpha = 1;
 }
 function setWorld(m){
-  world = m; cam.style.opacity = m === 'room' ? 1 : 0; env.style.display = m === 'space' && !vr.on ? 'block' : 'none';
-  $('#bRoom').classList.toggle('sel', m === 'room'); $('#bSpace').classList.toggle('sel', m === 'space');
-  if (vr.on) resize();
+  if ((world === 'cinema') !== (m === 'cinema')) m === 'cinema' ? cineIn() : cineOut();
+  world = m; hallOn = m === 'cinema'; document.body.classList.toggle('cine', hallOn); cam.style.opacity = m === 'room' ? 1 : 0; env.style.display = m === 'space' && !vr.on ? 'block' : 'none';
+  $('#bRoom').classList.toggle('sel', m === 'room'); $('#bSpace').classList.toggle('sel', m === 'space'); $('#bCine').classList.toggle('sel', m === 'cinema');
+  resize();
 }
 
 /* ---------- 3D objects ---------- */
@@ -1308,7 +1341,7 @@ const menu = $('#menu');
 /* palm launcher: open palm -> app ring around your hand */
 const APPS = [
   ['VR', 'VR', '#0a7ea4', 'vr'],
-  ['YouTube', '▶', '#ff2d2d', 'ytHere'], ['Paste link', '🔗', '#7a5cff', 'link'], ['Browser', '🌐', '#3d7cff', 'webHere'], ['Spotify', '♫', '#1db954', 'spotify'],
+  ['YouTube', '▶', '#ff2d2d', 'ytHere'], ['Paste link', '🔗', '#7a5cff', 'link'], ['Cinema', '🎬', '#9c1a1f', 'cineHere'], ['Browser', '🌐', '#3d7cff', 'webHere'], ['Spotify', '♫', '#1db954', 'spotify'],
   ['Maps', '📍', '#34a853', 'maps'], ['Keyboard', '⌨', '#6c7385', 'kb'], ['Draw', '✎', '#ff4f9a', 'draw'],
   ['Pop game', '🎈', '#ffb020', 'game'], ['3D', '🧊', '#14b8d6', 'obj'], ['Space', '✦', '#6b4cff', 'worldT'],
   ['Weather', '☀', '#f5a623', 'wxHere'], ['Instagram', '◎', '#d62976', 'ext', 'https://instagram.com'],
@@ -1316,7 +1349,7 @@ const APPS = [
 ];
 const ringEl = $('#ring');
 /* normal view: a ring around your hand. VR: the Home view, rows of 5-5-4 apps and a small dock */
-const HOME = {}; [['ytHere', 'link', 'webHere', 'spotify', 'maps'], ['stHere', 'psHere', 'wxHere', 'kb', 'draw'], ['game', 'obj', 'worldT', 'menu'], ['snap', 'ringClose', 'vr']]
+const HOME = {}; [['ytHere', 'link', 'webHere', 'spotify', 'maps'], ['stHere', 'psHere', 'wxHere', 'kb', 'draw'], ['cineHere', 'game', 'obj', 'worldT', 'menu'], ['snap', 'ringClose', 'vr']]
   .forEach((r, j) => r.forEach((a, i) => { HOME[a] = [(i - (r.length - 1) / 2) * (j < 3 ? 112 : 96), [-116, 0, 116, 226][j]]; }));
 const appBtn = (n, ic, c, a, u, x, y, i) => {
   const h = HOME[a], dock = h && h[1] > 200;
@@ -1388,7 +1421,7 @@ const acts = {
   stSym: e => stockChart(e.dataset.s, e.dataset.n), stOverview: () => stockOverview(), stClose: () => closeScreen(stocks),
   kStock: () => { let t = kText.trim().toUpperCase().replace(/\s+/g, ''); if (!t) return toast('Type a stock symbol, like AAPL or BTCUSD'); stockChart(t, t); front(stocks); },
   swapLR: () => { swapLR = !swapLR; toast('Swapped. Your hands are now labelled the other way'); },
-  recenter: () => { if (vr.on){ toggleMenu(false); arrange(); } else layout(); objects.forEach((o, i) => o.position.copy(flatFwd().applyAxisAngle(UP, (i - (objects.length - 1) / 2) * .35)).multiplyScalar(900)); toast('Moved everything in front of you'); },
+  recenter: () => { cineCentre(); if (vr.on){ toggleMenu(false); arrange(); } else layout(); objects.forEach((o, i) => o.position.copy(flatFwd().applyAxisAngle(UP, (i - (objects.length - 1) / 2) * .35)).multiplyScalar(900)); toast('Moved everything in front of you'); },
   handsOn: async e => { e.hidden = true; toast('Loading hand tracking…', 6000); try { await loadHands(() => {}); toast('Hand tracking is on'); } catch { e.hidden = false; toast('Hand tracking failed to load'); } },
   skel: e => { showSkel = !showSkel; e.textContent = showSkel ? 'Hide hands' : 'Show hands'; },
   wx: e => { wx.element.hidden = !wx.element.hidden; e.textContent = wx.element.hidden ? 'Show weather' : 'Hide weather'; },
@@ -1396,6 +1429,10 @@ const acts = {
   draw: () => { setMode('draw'); toast('Pinch and move to draw. Hand closer = nearer'); },
   game: () => startGame(),
   obj: () => { addObject(); toggleMenu(false); },
+  cineHere: () => { toggleMenu(false); if (world !== 'cinema') setWorld('cinema'); cineShow(6000); },
+  cineFile: () => cinePick(), cineOff: () => { setWorld('room'); if (vr.on) home(); },
+  cinePlay: () => cineToggle(), cineBack: () => cineSkip(-10), cineFwd: () => cineSkip(10), cineTo: e => cineSeek(+e.dataset.p),
+  cineLoud: () => cineVolume(.2), cineQuiet: () => cineVolume(-.2), cineMid: () => cineCentre(),
   clearObj: () => { objects.forEach(o => glScene.remove(o)); objects.length = 0; },
   col: e => { penColor = e.dataset.c; document.querySelectorAll('.sw').forEach(b => b.classList.toggle('sel', b === e)); },
   pBig: e => resizeP(e.closest('.panel')._obj, 0.85), pSmall: e => resizeP(e.closest('.panel')._obj, 1.18),
@@ -1426,8 +1463,10 @@ document.addEventListener('pointercancel', () => { tap = null; });
 function finger(e){
   const t = tap, at = e.changedTouches ? e.changedTouches[0] : e, now = performance.now(); tap = null;
   if (!t || now - t.t > 900 || Math.hypot(at.clientX - t.x, at.clientY - t.y) > 26) return;
+  if (cineNeed && !(t.b && t.b.closest('#vrUI'))){ tapT = now; if (e.cancelable) e.preventDefault(); return cineTap(); }
   if (t.b && t.b.isConnected){ tapT = now; if (e.cancelable) e.preventDefault(); run(t.b); }
   else if (vr.on) vrTap(t);
+  else if (world === 'cinema' && !t.el.closest('.panel,#menu,.tbar,#shot,#sheet')) now < cineT ? cineT = 0 : cineShow();
 }
 document.addEventListener('touchend', finger, {passive: false});       // touchend also counts as a real tap for sound and video
 document.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') finger(e); });
@@ -1455,6 +1494,7 @@ function panelAt(x, y){
 }
 let drag = null;  // {kind:'panel'|'obj', o, ...}
 function startDrag(kind, o, x, y){
+  if (kind === 'panel' && (o.userData.docked || o === cbar)) return;
   if (kind === 'panel'){ const c = scrOf(o.position); drag = {kind, o, ox: c[0] - x, oy: c[1] - y, span0: 0}; o.element.classList.add('held'); }
   else { drag = {kind, o, x0: x, y0: y, ry: o.rotation.y, rx: o.rotation.x, span0: 0}; o.userData.spin = false; }
 }
@@ -1504,7 +1544,7 @@ async function loadHands(st){
 }
 let handsPaused = false, trackT = 0;
 function track(now){
-  if (handsPaused || !hl || cam.readyState < 2 || cam.currentTime === lastT || (vr.on && now - trackT < 45)) return;   // about 20 times a second is enough in VR and keeps the phone cool
+  if (handsPaused || !hl || cam.readyState < 2 || cam.currentTime === lastT || now - trackT < (world === 'cinema' && now - seenT > 1500 ? 160 : vr.on ? 45 : 0)) return;   // about 20 times a second is enough in VR and keeps the phone cool
   trackT = now; lastT = cam.currentTime;
   try { res = hl.detectForVideo(cam, now); frames++; } catch {}
 }
@@ -1569,6 +1609,7 @@ function pinchStart(size){
   if (mode !== 'ui') return;
   const o = objAt(cur.x, cur.y);
   if (o){ startDrag('obj', o, cur.x, cur.y); return; }
+  if (cineAim()) return cineOn() && !cbar.element.hidden ? cineToggle() : cineShow();      // cinema: the first pinch shows the buttons, the next one is play / pause
   const p = barAt(cur.x, cur.y) || panelAt(cur.x, cur.y), now = performance.now();
   if (!vr.on && p && lastPinch.o === p && now - lastPinch.t < 450){ clearTimeout(playTimer); lastPinch = {o: null, t: 0}; focusToggle(p); return; }
   if (p){ pend = {o: p, x: cur.x, y: cur.y, t: now, video: p === vid && !barAt(cur.x, cur.y)}; lastPinch = {o: p, t: now}; }
@@ -1730,20 +1771,21 @@ function copyOf(o){ const m = o.mirror = document.createElement('div'); m.style.
 function enterVR(){
   if (vr.on || $('#start')) return;
   flatOff(); hideRing(); toggleMenu(false); setHover(null); setAim(null);
-  const live = !ps.element.hidden && castV.srcObject;
+  const live = !ps.element.hidden && castV.srcObject, onScreen = vid.userData.docked && !vid.element.hidden;
   vr.saved = panels.map(o => ({o, shut: o.element.hidden, pos: o.position.clone(), d: o.userData.dist, w: o.element.style.width}));
   for (const o of panels) BIG.includes(o) ? closeScreen(o) : o.element.hidden = true;   // start with your room and the Home view, nothing else
   for (const o of BIG) if (o !== vid) o.element.style.width = VRW + 'px';
   vr.on = true; eyes = [camera, camRight]; document.body.classList.add('vr'); document.body.classList.remove('pre'); vrSystem(true);
   env.style.display = 'none';
   const t = vrBackdrop().map; if (!t.value) t.value = new THREE.VideoTexture(cam);
-  resize(); updCam(); useCam(true);
+  resize(); updCam(); if (!noCam) useCam(true);
   mirror(hudEl, hudR, () => true);
   for (const o of panels) mirror(o.element, o.mirror || copyOf(o), () => !o.element.hidden);
   const c = document.createElement('canvas'); c.width = 1280; c.height = 720; ps.mirror.querySelector('.scr').appendChild(c); castR = c.getContext('2d'); castR.drawImage(castC, 0, 0);
   if (!light) ytRightOn();
-  const first = openFirst; if (live) front(ps); else if (openFirst){ openFirst = false; front(vid); if (ytL.basic) byHand(); else ytPlay(); needTap = needTap || 'sound'; } else home();
+  const first = openFirst; if (live) front(ps); else if (openFirst){ openFirst = false; front(vid); if (ytL.basic) byHand(); else ytPlay(); needTap = needTap || 'sound'; } else if (onScreen) front(vid); else if (world !== 'cinema') home();
   if (first && !live) return ytL.basic ? 0 : toast('Tap the screen once for sound', 8000);
+  if (world === 'cinema'){ cineShow(8000); if (ori || motionOK) return; }
   toast(!(ori || motionOK) ? 'Motion is off, the view cannot follow your head' : hl ? 'Look at an app, then pinch to open it' : 'Look at an app for a second to open it', 6000);
 }
 function exitVR(){
@@ -1755,6 +1797,7 @@ function exitVR(){
   hideRing(); toggleMenu(false); menu.style.transform = ''; ringEl.innerHTML = ringHTML();
   for (const {o, shut, pos, d, w} of vr.saved){                       // everything back to how it was
     o.scale.setScalar(1); o.element.style.width = w; o.userData.dist = d; place(o, pos, d);
+    if (o.userData.docked && !o.element.hidden) continue;
     if (!shut) openScreen(o); else if (!o.element.hidden) BIG.includes(o) ? closeScreen(o) : o.element.hidden = true;
   }
   vr.saved = null; setHover(null); setAim(null); resize(); setWorld(world); useCam(false);
@@ -1781,6 +1824,7 @@ document.addEventListener('fullscreenchange', () => { if (vr.on && vr.fs && !doc
 const level = d => { const v = d.clone(); v.y *= .5; return v.normalize(); };
 const mainOpen = () => BIG.find(p => !p.element.hidden);
 function fitScreen(o){
+  if (o.userData.docked) return;
   const big = BIG.includes(o), el = o.element, main = mainOpen(), d = big ? 1500 : 1300;
   const dir = level(ringOn && ringDir ? ringDir : !big && main ? main.position : fwd()), side = new THREE.Vector3().crossVectors(dir, UP).normalize();
   if (o === kb) dir.applyAxisAngle(side, main ? -.72 : -.2); else if (!big && main) dir.applyAxisAngle(UP, -.78);
@@ -1837,7 +1881,7 @@ function useCam(wide){
     if (!done){
       try { const t = await camOpen({facingMode: {ideal: 'environment'}}, WIDEQ()); camTan = await goWide(t, t.label); cam.dataset.vr = 'x'; noWide = camTan < 1; camInfo = `${t.label || 'camera'} (${camTan > 1 ? '0.5x wide' : '1x'})`; }
       catch { toast('The camera stopped. Leave VR and start again', 6000); }
-      if (camTan < 1) setTimeout(() => toast('No wide camera found, using: ' + camInfo, 7000), 6500);
+      if (camTan < 1) setTimeout(() => hallOn || toast('No wide camera found, using: ' + camInfo, 7000), 6500);
     }
     camPick = ''; $('#camName').textContent = camInfo; resize();
   });
@@ -1890,6 +1934,7 @@ function look(dt, need){
   setAim(t ? null : barAt(cur.x, cur.y) || panelAt(cur.x, cur.y));
 }
 function lookDot(dx, need){
+  if (world === 'cinema' && cineOn() && !hoverEl && !ringOn && menu.hidden && cbar.element.hidden) return;      // nothing in front of the film
   const x = W / 2 - dx, y = H / 2;
   hx.beginPath(); hx.arc(...wp(x, y), hoverEl ? 3.5 : 3, 0, 7);
   hx.fillStyle = hoverEl ? '#fff' : aimed === vid || aimed === ps ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.6)'; hx.fill();   // nearly invisible over a video
@@ -1909,6 +1954,7 @@ function vrTap(t){
   if (t.need) return;                                // this tap starts the sound or the video, see below
   if (hoverEl){ const b = hoverEl; run(b); dwellDone = b; dwellT = 0; }
   else if (ringOn) hideRing(); else if (!menu.hidden) toggleMenu(false); else if (mode !== 'ui') setMode('ui');
+  else if (cineAim()) cineToggle();
   else if (t.el.closest('.ytBox') || (aimed === vid && !barAt(cur.x, cur.y))) acts.play();
   else home();
 }
@@ -1926,7 +1972,7 @@ const yawOf = v => Math.atan2(-v.x, -v.z);
 const rel = v => v.clone().applyAxisAngle(UP, -homeYaw).toArray().map(n => Math.round(n));
 const abs = a => new THREE.Vector3().fromArray(a).applyAxisAngle(UP, homeYaw);
 function saveLayout(){
-  if (vr.on) return;                                 // VR rearranges the screens; keep the normal layout
+  if (vr.on || world === 'cinema') return;           // VR rearranges the screens; keep the normal layout
   try {
     const L = {world, yt: ytId, web: webHist[webHist.length - 1] || '', st: frameUrl(stocks), panels: {}, objs: [], strokes: []};
     for (const [k, o] of Object.entries(NAMED)) L.panels[k] = {p: rel(o.position), d: Math.round(o.userData.dist), h: !!o.element.hidden};
@@ -1972,9 +2018,10 @@ const PNAME = {vid: '▶ Video', info: 'Hand controls', clock: '', wx: '', web: 
 function snapshot(){
   const c = document.createElement('canvas'); c.width = W * DPR; c.height = H * DPR;
   const x = c.getContext('2d'); x.scale(DPR, DPR);
-  const eyeOf = k => x.drawImage(k, X0 * DPR, 0, W * DPR, H * DPR, 0, 0, W, H);   // in VR: just the left eye
+  const eyeOf = (k, r = k.width / innerWidth) => x.drawImage(k, X0 * r, 0, W * r, H * r, 0, 0, W, H);   // in VR: just the left eye
   if (vr.on){ lens.on = false; renderGL(); eyeOf($('#gl')); lens.on = true; }           // room, glass and 3D objects of the left eye, without the lens
   else if (world === 'room' && cam.videoWidth){ const [w, h] = camSize(); x.drawImage(cam, (W - w) / 2, (H - h) / 2, w, h); }
+  else if (world === 'cinema'){ renderGL(true); eyeOf($('#gl')); }
   else eyeOf(env);
   for (const [k, o] of Object.entries(NAMED)){
     const el = o.element; if (el.hidden || (vr.on && mode === 'game')) continue;
@@ -1988,7 +2035,7 @@ function snapshot(){
     x.fillStyle = '#fff'; x.font = `700 ${Math.max(12, Math.min(40, pw / 9))}px -apple-system,system-ui,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(label, cx, cy);
   }
-  lens.on = false; if (!vr.on){ renderGL(true); eyeOf($('#gl')); } drawFx(0); eyeOf(fxc); lens.on = vr.on; if (!vr.on) eyeOf(hc);
+  lens.on = false; if (!vr.on && world !== 'cinema'){ renderGL(true); eyeOf($('#gl')); } drawFx(0); eyeOf(fxc); lens.on = vr.on; if (!vr.on) eyeOf(hc);
   x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(W - 128, H - 40, 116, 28);
   x.fillStyle = '#5ee0ff'; x.font = '700 15px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('SK Vision', W - 70, H - 25);
   const url = c.toDataURL('image/jpeg', .9);
@@ -2001,6 +2048,129 @@ function snapshot(){
   };
 }
 
+/* ---------- cinema: "Watch in Virtual Theatre". The hall and its light are in cinema.js, loaded when you open it ----------
+   A video from the gallery is played straight from the phone: it is never uploaded anywhere. */
+let cine = null, hallP = null, noCam = false, cineFirst = null, cineNeed = '', cineT = 0, cineVol = 1, cineWas = null, cineYawed = false, barYaw = 0;
+const audio = {ac: null}, movie = $('#movie'), cineQ = {step: 0, t: 0, n: 0, was: 0, lock: false};
+const cbar = makePanel(`<div class="cTop"><span class="cName"></span><span class="cTime"></span></div>
+  <div class="cSeek">${Array.from({length: 40}, (_, i) => `<button data-act="cineTo" data-p="${i / 40}" aria-label="Go to ${Math.round(i * 2.5)}%"></button>`).join('')}</div>
+  <div class="bar"><button data-act="cineBack" class="cF">−10s</button><button data-act="cinePlay" class="cF cPlay">Play</button><button data-act="cineFwd" class="cF">+10s</button><button data-act="cineQuiet" class="cF" aria-label="Quieter">🔉</button><button data-act="cineLoud" class="cF" aria-label="Louder">🔊</button></div>
+  <div class="bar"><button data-act="cineFile">Choose video</button><button data-act="cineMid">Centre</button><button data-act="cineOff">Leave</button></div>`, 460, 'cbar', 900);
+cbar.element.hidden = true;
+const cineHall = () => hallP = hallP || import('./cinema.js').then(m => m.createCinema({THREE, gl, lensU, LENS_GLSL, low: light, onNote: t => toast(t, 6000)})).then(c => c.warm().then(() => c, () => c));
+const cineVid = () => cine && cine.film.video, onYT = () => !!vid.userData.docked && !vid.element.hidden, cineOn = () => { const v = cineVid(); return v ? !v.paused && !v.ended : onYT() && ytState === 1; };
+function cineIn(){
+  if (!vr.on) cineWas = new Map(panels.map(o => [o, o.element.hidden]));             // your windows wait outside, only a playing video comes along
+  for (const o of panels) if (o !== vid && o !== cbar && !o.element.hidden) BIG.includes(o) ? closeScreen(o) : o.element.hidden = true;
+  if (!vid.element.hidden && ytState !== 1) closeScreen(vid);
+  hideRing(); cineYawed = false; Object.assign(cineQ, {step: 0, t: -4, n: 0, was: 0, lock: false}); if (!cine) toast('Opening the cinema…', 8000);
+  cineHall().then(c => { if (world !== 'cinema'){ c.dispose(); hallP = null; return; } cine = c; c.sound.volume(cineVol); cineCentre(); $('#toast').style.opacity = 0; cineShow(8000); },
+    () => { hallP = null; if (world === 'cinema'){ setWorld('room'); toast(gl.capabilities.isWebGL2 ? 'The cinema could not load. Check your internet and try again' : 'The cinema needs a newer browser (iOS 15 or later)', 6000); } });
+}
+function cineOut(){
+  cineNeed = ''; cbar.element.hidden = true; if (cine){ cine.dispose(); cine = null; hallP = null; }
+  if (gl.getPixelRatio() !== DPR) gl.setPixelRatio(DPR); if (audio.ac) audio.ac.suspend().catch(() => {});
+  if (vid.userData.docked) cineUndock();
+  if (cineWas){ for (const [o, shut] of cineWas) if (vr.on){ const s = vr.saved && vr.saved.find(s => s.o === o); if (s) s.shut = shut; } else if (o !== cbar && o.element.hidden !== shut) shut ? BIG.includes(o) ? closeScreen(o) : o.element.hidden = true : openScreen(o); cineWas = null; }
+  if (noCam) cineCam();
+}
+/* you came straight from the first screen: camera and hand tracking start now that the room is needed */
+async function cineCam(){
+  noCam = false; if (!camTrack()) try { await (vr.on ? useCam(true) : camOpen({facingMode: {ideal: 'environment'}})); } catch { return toast('Camera blocked. Allow it in Safari to see your room', 6000); }
+  if (!hl && crashes < 2) try { await loadHands(() => {}); $('#bHands').hidden = true; } catch {}
+}
+function cineCentre(){ if (cine){ cine.yaw = yawOf(flatFwd()); barYaw = cine.yaw; } }
+function cineShow(ms = 5000){ cineT = performance.now() + ms; barYaw = cine && Math.cos(yawOf(fwd()) - cine.yaw) > .8 ? cine.yaw : yawOf(fwd()); }
+/* YouTube and other players are web pages of their own. They are put exactly onto the cinema screen */
+function cineDock(){
+  const s = q(vid, '.ytBox'), el = vid.element, S = cine.screen, k = S.w * 1000 / s.offsetWidth; if (!s.offsetWidth) return;
+  if (!vid.userData.docked){ vid.userData.docked = true; el.classList.add('docked'); toast((ytL.k === 'file' ? 'This site' : ytL.name) + ' keeps its picture locked, so the hall gets plain soft light. Videos from your phone light it in their own colours', 6000); }
+  const dx = (s.offsetLeft + s.offsetWidth / 2 - el.offsetWidth / 2) * k, dy = (el.offsetHeight / 2 - s.offsetTop - s.offsetHeight / 2) * k;
+  vid.scale.setScalar(k); vid.quaternion.setFromAxisAngle(UP, cine.yaw); vid.position.set(-dx, S.y * 1000 - dy, -S.z * 1000).applyAxisAngle(UP, cine.yaw); vid.userData.dist = S.z * 1000;
+}
+function cineUndock(){ vid.userData.docked = false; vid.element.classList.remove('docked'); vid.scale.setScalar(1); vid.userData.dist = 1950; if (vr.on && !vid.element.hidden) fitScreen(vid); else place(vid, flatFwd(), 1950); }
+/* are you looking at the cinema screen? */
+function cineAim(){
+  if (!cine || world !== 'cinema' || !(cineVid() || onYT())) return false;
+  const d = rayDir(cur.x || W / 2, cur.y || H / 2).applyAxisAngle(UP, -cine.yaw), S = cine.screen; if (d.z > -.05) return false; const k = S.z / -d.z; return Math.abs(d.x * k) < S.w / 2 && Math.abs(d.y * k - S.y) < S.h / 2;
+}
+/* a video element for a file from the gallery (or a link to a file). Made and started inside the tap, because phones only allow sound then */
+function cineFilm(what){
+  const v = document.createElement('video'), file = what instanceof Blob, url = file ? URL.createObjectURL(what) : '';
+  v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.disableRemotePlayback = true; v.style.cssText = castV.style.cssText; document.body.appendChild(v);
+  if (!file) v.crossOrigin = 'anonymous'; v.src = file ? url : what.url; return {video: v, url, file, own: true, name: what.name || 'Video'};
+}
+function cineUnlock(v){ v.play().then(() => { if (!v.dataset.go) v.pause(); }).catch(e => { if (e.name === 'NotAllowedError' && !$('#start')){ cineNeed = 'play'; toast('Tap the screen once to start the film', 9000); } }); }
+function cineAudio(){
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}      // iPhone: sound also with the silent switch on
+  try { audio.ac = audio.ac || new (window.AudioContext || window.webkitAudioContext)(); audio.ac.resume().catch(() => {}); } catch {}
+}
+function cineThrow(f){ f.video.pause(); f.video.removeAttribute('src'); f.video.load(); f.video.remove(); if (f.url) URL.revokeObjectURL(f.url); }
+function cinePick(){
+  if (navigator.userActivation && !navigator.userActivation.isActive){ cineNeed = 'file'; return toast('Take the phone out of the headset, then tap the screen to choose a video', 9000); }
+  cineNeed = ''; toggleMenu(false); vr.fs = false; movie.click();                     // vr.fs: choosing a file ends full screen, that must not end VR
+}
+movie.addEventListener('change', () => {
+  const f = movie.files[0]; movie.value = ''; if (!f) return;
+  if (!$('#start')) return cineGo(f);
+  if (cineFirst) cineThrow(cineFirst); cineFirst = cineFilm(f); cineHall().catch(() => { hallP = null; });
+  $('#st').textContent = `“${f.name.slice(0, 40)}” is ready. Now tap Start, or Start in VR headset`; $('#goCine').textContent = 'Choose another video';
+});
+/* show a film on the big screen: a File, {url, name}, a film from cineFilm() or a running video */
+async function cineGo(what, orElse){
+  const f = what.video ? what : cineFilm(what); if (!what.video) cineUnlock(f.video);
+  if (navigator.userActivation && navigator.userActivation.isActive) cineAudio();
+  if (world !== 'cinema') setWorld('cinema'); toggleMenu(false); hideRing(); cineNeed = '';
+  let c; try { c = await cineHall(); } catch { if (f.own) cineThrow(f); return; }
+  if (world !== 'cinema' || cine !== c && cine){ if (f.own) cineThrow(f); return; }
+  if (!vid.element.hidden) closeScreen(vid);
+  try { await c.play(f); } catch (e){ if (e.message) orElse ? orElse() : toast(e.message, 9000); cineShow(9000); return; }
+  if (!f.own) return cineShow();
+  f.video.dataset.go = 1; f.video.currentTime = 0; f.video.addEventListener('ended', () => cineShow(20000)); cineStart();
+}
+async function cineStart(){
+  const v = cineVid(); if (!v) return; if (v.ended) v.currentTime = 0; v.muted = false; cineNeed = '';
+  if (!cineYawed){ cineYawed = true; const a = yawOf(flatFwd()); if (Math.cos(a - cine.yaw) < .9) cineCentre(); }
+  try { await v.play(); cineShow(3500); } catch (e){ if (v === cineVid() && e.name === 'NotAllowedError'){ cineNeed = 'play'; toast('Tap the screen once to start the film', 9000); } }
+}
+/* the next real tap, when a phone asked for one */
+function cineTap(){ const n = cineNeed; cineNeed = ''; cineAudio(); if (n === 'file') cinePick(); else cineStart(); }
+for (const ev of ['touchend', 'click']) document.addEventListener(ev, () => { if (world === 'cinema' && (!audio.ac || audio.ac.state !== 'running')) cineAudio(); }, true);
+function cineToggle(){ const v = cineVid(); if (v){ if (cine.film.live) return; v.paused || v.ended ? cineStart() : v.pause(); cineShow(v.paused ? 3000 : 5000); } else if (onYT()){ acts.play(); cineShow(); } else cinePick(); }
+function cineSkip(d){ const v = cineVid(); if (v){ if (v.duration < 1e6) v.currentTime = THREE.MathUtils.clamp(v.currentTime + d, 0, Math.max(0, v.duration - .3)); } else if (onYT()) ytSeek(d); cineShow(); }
+function cineSeek(p){ const v = cineVid(); if (v && v.duration < 1e6) v.currentTime = p * v.duration; else if (onYT() && ytP.getDuration) ytP.seekTo(p * ytP.getDuration(), true); cineShow(); }
+function cineVolume(d){ if (onYT()){ if ((d > 0) === muted) ytSound(d > 0); return; } cineVol = THREE.MathUtils.clamp(Math.round((cineVol + d) * 10) / 10, 0, 1); if (cine) cine.sound.volume(cineVol); if (cine && cine.film.live && d > 0) psSound(); toast('Volume ' + Math.round(cineVol * 100) + '%'); cineShow(); }
+document.addEventListener('visibilitychange', () => { const v = cineVid(); if (document.hidden && v && cine.film.own) v.pause(); });
+const clockOf = s => { s = Math.max(0, s | 0); const h = s / 3600 | 0, m = (s / 60 | 0) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+let cineTxt = 0;
+function cineBar(now){
+  const v = cineVid(), yt = onYT(), on = cineOn(), down = vr.on && Math.asin(fwd().y) < -.24, busy = hoverEl && cbar.element.contains(hoverEl), show = !ringOn && menu.hidden && !!cine && (now < cineT || down || busy || !on);
+  if (show && cbar.element.hidden){ cineTxt = 0; if (down && now >= cineT) barYaw = Math.cos(yawOf(fwd()) - cine.yaw) > .8 ? cine.yaw : yawOf(fwd()); }
+  if (cbar.element.hidden === show){ cbar.element.hidden = !show; document.body.classList.toggle('film', !show); } if (!show) return;
+  const w = vr.on ? 460 : Math.min(460, W - 16); for (const e of [cbar.element, cbar.mirror]) if (e && e.style.width !== w + 'px') e.style.width = w + 'px';
+  const a = -.40, d = 900; cbar.position.set(0, Math.sin(a), -Math.cos(a)).applyAxisAngle(UP, barYaw).multiplyScalar(d); cbar.lookAt(0, 0, 0); cbar.scale.setScalar(vr.on ? Math.min(.78 * W / focal(), 1) * d / w : 1);
+  if (now < cineTxt) return; cineTxt = now + 250;
+  const film = !!v || yt, t = v ? v.currentTime : yt && ytReady ? ytP.getCurrentTime() || 0 : 0, len = v ? v.duration : yt && ytReady && ytP.getDuration ? ytP.getDuration() || 0 : 0, known = len > 0 && len < 1e6;
+  const put = (s, x) => { const e = q(cbar, s); if (e.textContent !== x) e.textContent = x; };
+  put('.cName', v ? cine.film.name : yt ? ytL.k === 'file' ? 'Video' : ytL.name + ' video' : 'Choose a video from your phone. It stays on your phone'); put('.cTime', known ? `${clockOf(t)} / ${clockOf(len)}` : ''); put('.cPlay', on || yt && ytState === 3 && wantPlay ? 'Pause' : 'Play');
+  const seek = q(cbar, '.cSeek'); if (seek.hidden === known) seek.hidden = !known; if (known) [...seek.children].forEach((b, i) => { const x = (i + .5) / 40 < t / len; if (b.classList.contains('on') !== x) b.classList.toggle('on', x); });
+  for (const b of cbar.element.querySelectorAll('.cF')) if (b.hidden === film) b.hidden = !film;
+}
+/* keep it smooth: if this phone cannot keep up, use fewer pixels and simpler far seats. If that does not help (Low Power Mode shows 30 pictures a second whatever you do), go back */
+function cineSmooth(now){
+  const Q = cineQ, dt = Math.min(1, (now - (Q.last || now)) / 1000); Q.last = now; if (document.hidden || Q.lock) return; Q.t += dt; if (Q.t > 0) Q.n++; if (Q.t < 2.5) return; const ms = Q.t / Q.n * 1000; Q.t = Q.n = 0;
+  const set = s => { Q.step = s; gl.setPixelRatio(DPR * [1, .85, .72, .6][s]); cine.lod = (light ? .72 : 1) * [1, .85, .7, .6][s]; cine.beam(s < 2); };
+  if (Q.was && ms > Q.was * .93){ set(Q.step - 1); Q.lock = true; return; }      // no real gain
+  if (ms > 19.5 && Q.step < 3){ Q.was = ms; set(Q.step + 1); Q.t = -1; } else Q.was = 0;
+}
+function cineTick(dt, now){
+  if (!cine) return; const v = cineVid(), on = cineOn();
+  if (!vid.element.hidden) cineDock(); else if (vid.userData.docked) cineUndock();
+  cine.lights = on ? 0 : v || onYT() ? .22 : 1; if (!v) cine.blind(onYT() && on ? .13 : 0);
+  if (v && cine.film.own && !cine.sound.spatial && audio.ac && audio.ac.state === 'running' && v.dataset.go && !v.paused && !/\.m3u8/i.test(v.src)) cine.sound.start(v, audio.ac);
+  cineBar(now); cineSmooth(now); cine.update(dt, now / 1000);
+}
+
 /* ---------- main loop ---------- */
 let prev = performance.now();
 function loop(now){
@@ -2010,7 +2180,7 @@ function loop(now){
   if (touchTip) tips.push(touchTip);
   updGame(dt, tips); animObjects(dt, now / 1000);
   if (world === 'space' && !vr.on) eachEye(ex, drawEnv);
-  drawFx(dt); popups(dt); renderGL(); renderPanels();
+  drawFx(dt); popups(dt); if (world === 'cinema') cineTick(dt, now); renderGL(); renderPanels();
   if (now - fpsT > 1000){
     fps = frames; frames = 0; fpsT = now;
     $('#dot').classList.toggle('ok', tips.length > 0);
@@ -2037,7 +2207,8 @@ async function start(inVR){
   const stEl = $('#st'), st = t => stEl.textContent = t, busy = b => { $('#go').disabled = $('#goVR').disabled = b; };
   busy(true); running = true; markRun(crashes + 1); setTimeout(() => { crashes = 0; if (!document.hidden) markRun(1); }, 180000);
   if (!inVR){ ytRightOff(); if (vid.mirror) vid.mirror.remove(); vid.mirror = null; document.body.classList.remove('pre'); }
-  if (ytReady) ytP.playVideo();                       // muted, behind this screen: a play() inside a real tap unlocks the player
+  const mv = cineFirst; if (mv){ cineUnlock(mv.video); cineAudio(); noCam = true; }      // a film from the gallery: straight into the cinema, without camera and hand tracking
+  else if (ytReady) ytP.playVideo();                  // muted, behind this screen: a play() inside a real tap unlocks the player
   if (ytR && ytR.ready) ytR.p.playVideo();            // the right eye's player needs its own unlock
   let ask; const full = () => { if (inVR) try { document.documentElement.requestFullscreen({navigationUI: 'hide'}).catch(() => {}); } catch {} };
   try {
@@ -2048,27 +2219,28 @@ async function start(inVR){
     else motionOK = 'DeviceOrientationEvent' in window;
   } catch { motionOK = false; }
   if (!ask) full();
-  try {
+  if (!mv) try {
     st('Opening camera…');
     const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}});
     cam.srcObject = s; await cam.play(); if (inVR) await useCam(true);
   } catch {
     st('Camera blocked. Open this link in Safari and allow camera access.'); busy(false); return;
   }
-  loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);   // asks for location now, not once you wear the headset
-  if (crashes > 1) $('#bHands').hidden = false;      // look at buttons instead; Menu can turn hands back on
+  if (!mv) loadWeather(); setInterval(() => noCam || loadWeather(), 15 * 60 * 1000);   // asks for location now, not once you wear the headset
+  if (mv || crashes > 1) $('#bHands').hidden = false;      // look at buttons instead; Menu can turn hands back on
   else {
     st('Loading hand tracking (about 8 MB)…');
     try { await loadHands(st); } catch { $('#bHands').hidden = false; toast('Hand tracking failed to load. Finger taps still work'); }
   }
   $('#start').remove();
-  if (ytReady) ytP.seekTo(0, true);
-  if (inVR){ if (ytReady) ytP.pauseVideo(); if (ytR && ytR.ready) ytR.p.pauseVideo(); wantPlay = false; } else if (!ytL.basic || openFirst) ytPlay();
+  if (ytReady && !mv) ytP.seekTo(0, true);
+  if (inVR){ if (ytReady) ytP.pauseVideo(); if (ytR && ytR.ready) ytR.p.pauseVideo(); wantPlay = false; } else if (!mv && (!ytL.basic || openFirst)) ytPlay();
   layout(); requestAnimationFrame(loop);
   addEventListener('pagehide', saveLayout); document.addEventListener('visibilitychange', () => { if (document.hidden) saveLayout(); });
-  setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); if (inVR) enterVR(); if (crashes > 1) toast('Hand tracking is off to save memory. Menu can turn it back on', 6000); }, 450);
+  setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); if (mv){ cineFirst = null; cineGo(mv); } if (inVR) enterVR(); if (crashes > 1) toast('Hand tracking is off to save memory. Menu can turn it back on', 6000); }, 450);
   if (!motionOK) toast('Motion is off, so things will not stay put');
 }
+$('#goCine').addEventListener('click', () => cinePick());
 $('#go').addEventListener('click', () => start(false)); $('#goVR').addEventListener('click', () => start(true));
 }
 </script>

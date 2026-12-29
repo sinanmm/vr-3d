@@ -34,6 +34,21 @@ That is an iPhone running out of memory. To prevent it:
 - A closed screen is unloaded, so closing Stocks, Browser or Spotify really frees memory.
 - After a crash the next start keeps the extra screens closed. After two in a row it also leaves hand tracking off (turn it on again in Menu).
 
+## Watch in Virtual Theatre
+
+A real-size cinema (17 m screen, 11 rows, 231 seats, you sit in row 8) whose light comes from the film. Orange scenes warm up seats and walls, blue ones cool them down, red on the left of the screen lights the left side, dark scenes leave only the small wall and step lights.
+
+- **Start screen → Watch in Virtual Theatre**, pick a video from your gallery, then tap Start or Start in VR headset. This way needs no camera. Inside the app: Home view → **Cinema**, or Menu → **Watch in Virtual Theatre**.
+- **Your video stays on your phone.** It is played from the gallery file, nothing is uploaded.
+- **Controls:** tap or pinch once for the buttons (play, ±10 s, a bar to jump, volume, Choose video, Centre, Leave). In the headset looking down shows them too. They disappear while you watch. "Centre" turns the hall to where you look.
+- **Sound** comes from two speakers behind the screen, stays there when you turn your head, and has a little echo of the hall.
+- **Formats:** what your browser can decode: MP4 / MOV with H.264 everywhere, HEVC on iPhones and many Androids, WebM on Android and newer iPhones. Not MKV or AVI on iPhones. The app says so when a file cannot be played.
+- **Any shape:** wide and upright films keep their proportions, with black around them.
+- **What can light the hall:** gallery videos, direct links to video files whose site allows it, and the PS5 cast. YouTube, Vimeo and the others sit exactly on the cinema screen, but their picture is locked for other pages, so the hall then gets plain soft light.
+- **Slow phone?** The cinema measures itself and lowers the resolution and the far seats step by step until it runs smoothly.
+
+How it works: `cinema.js` draws the hall, `cinema/hall.bin` (4 MB, loaded only when you open the cinema) holds the geometry, the materials and the simulated light. The light is path traced once per zone of the screen (4 x 2) and per lamp group, with shadows and three coloured bounces. On the phone each video frame is shrunk to 32 x 18 dots, and those colours are multiplied with the stored light. To change the hall, edit `tools/cinema/hall.py` and run `python tools/cinema/bake.py` (about 1.5 minutes on 4 cores).
+
 ## Videos from any link
 
 Copy the link of a video (Share → Copy link), then open **Paste link** on the Home view, or Menu → **Paste a video link**. You can also put a link into the box on the first screen before you tap Start, which is easiest for the headset.
