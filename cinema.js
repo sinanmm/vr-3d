@@ -218,31 +218,42 @@ const vec3 ALB[${names.length}] = vec3[](${list((n, i) => `vec3(${H.alb[i].map(f
 
   /* ---------- the film ---------- */
   const black = keep(new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)); black.needsUpdate = true; U.map.value = black;
-  const st = {video: null, own: false, live: false, url: '', name: '', blind: 0, vfc: 0, dirty: false, small: null, rt: null, seen: false, tries: 0, n: 0, m: 0, wide: false, calm: false, last: 0, fix: null};
+  const st = {video: null, own: false, live: false, url: '', name: '', blind: 0, vfc: 0, dirty: false, small: null, rt: null, t: 0, seen: false, tries: 0, n: 0, m: 0, wide: false, calm: false, last: 0, fix: null};
   function fitFilm(){ const v = st.video, a = v && v.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9, s = SW / SH; U.fit.value.set(a < s ? s / a : 1, a > s ? a / s : 1); }
   function dropFilm(){
     const v = st.video; if (!v) return; if (st.vfc && v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(st.vfc); st.vfc = 0; sound.off(); st.video = null;
     if (st.own){ v.pause(); v.removeAttribute('src'); v.load(); v.remove(); } if (st.url){ URL.revokeObjectURL(st.url); st.url = ''; } st.own = false;
-    if (st.fix){ st.fix.stop(); st.fix = null; } if (st.rt){ st.rt.dispose(); st.rt = null; } if (film.tex){ film.tex.dispose(); film.tex = null; } st.small = null; st.seen = false; st.tries = st.n = st.m = upMs = 0; U.map.value = black; U.gain.value = 0; want.fill(0); fresh = true;
+    if (st.fix){ st.fix.stop(); st.fix = null; } if (st.rt){ st.rt.dispose(); st.rt = null; } if (film.tex){ film.tex.dispose(); film.tex = null; } st.small = null; st.seen = false; st.t = st.tries = st.n = st.m = upMs = 0; U.map.value = black; U.gain.value = 0; want.fill(0); fresh = true;
   }
   const CODES = {1: 'Loading was stopped', 2: 'The file could not be read', 3: 'This video is damaged, or your phone cannot decode it', 4: 'Your browser cannot play this kind of video'};
   /* what: {video, own, url, name, file}. own: this video belongs to the cinema and is thrown away with everything it holds */
   function play(what){
     dropFilm(); const v = what.video; Object.assign(st, {video: v, own: !!what.own, url: what.url || '', name: what.name || '', live: !what.own});
     const t = film.tex = new THREE.Texture(v); t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.isVideoTexture = true; t.update = () => {};      // frame() decides when it is uploaded
-    const tick = () => { if (st.video !== v) return; st.dirty = true; st.vfc = v.requestVideoFrameCallback(tick); }; if (v.requestVideoFrameCallback) st.vfc = v.requestVideoFrameCallback(tick);
+    const tick = () => { if (st.video !== v) return; st.dirty = true; if (v.currentTime > 0) st.t = v.currentTime; st.vfc = v.requestVideoFrameCallback(tick); }; if (v.requestVideoFrameCallback) st.vfc = v.requestVideoFrameCallback(tick);
     return new Promise((ok, no) => {
-      let done = false, fixing = false, slow = 0; const alive = () => st.video === v, end = f => { done = true; clearTimeout(slow); f(); };
+      let done = false, fixing = false, tried = false, told = '', slow = 0, hang = 0, lives = 3, again = true; const file = what.file, alive = () => st.video === v, end = f => { done = true; clearTimeout(slow); clearTimeout(hang); f(); };
       const bad = m => { if (done){ if (alive()){ dropFilm(); onNote(m); } return; } end(() => { if (!alive()) return no(new Error('')); dropFilm(); no(new Error(m)); }); };
-      /* the browser says no. Often only the wrapper is the problem (MKV, HEVC labelled "hev1"), so put the same picture into another one, once */
-      const retry = why => {
-        if (fixing || !alive()) return; if (!what.file || st.fix) return bad(why); fixing = true; onNote('Getting this film ready for your phone…');
-        import('./cinema-remux.js').then(m => alive() && m.rewrap(what.file, v, () => bad('This film is damaged, or your phone cannot play it'))).then(f => { fixing = false; if (!f) return; if (!alive()) return f.stop(); st.fix = f; if (f.note) onNote(f.note); if (v.error) failed(); else if (v.readyState >= 2) ready(); }).catch(e => { fixing = false; bad(e.friendly ? e.message : why); });
+      /* cinema-remux.js feeds the film to the browser in small parts. Needed for very large films on iPhones, and when only the wrapper is the problem (MKV, HEVC labelled "hev1") */
+      const feed = (at, sorry) => {
+        fixing = tried = true; import('./cinema-remux.js').then(m => alive() && m.rewrap(file, v, e => broke(e), {at, small: what.small, apple: what.apple})).then(f => {
+          fixing = false; if (!f) return; if (!alive()) return f.stop(); st.fix = f; if (f.note && !at) onNote(f.note); if (v.error) broke(v.error); else if (v.readyState >= 2) ready();
+        }).catch(e => { fixing = false; if (alive()) sorry(e.friendly ? e.message : '', e); });
       };
-      const failed = () => retry((CODES[v.error && v.error.code] || CODES[4]) + (what.file && (!v.error || v.error.code >= 3) ? '. Try an MP4 (H.264) copy of it' : ''));
+      const unfeed = () => { if (st.fix){ st.fix.stop(); st.fix = null; } };
+      /* the browser's own player */
+      const plain = m => { unfeed(); told = m; clearTimeout(hang); if (!st.url) st.url = URL.createObjectURL(file); v.src = st.url; v.play().catch(() => {}); };
+      /* it stopped in the middle (another app, a call, little memory): carry on at the same spot */
+      const broke = e => {
+        if (fixing || !alive()) return; const why = `This film is damaged, or your phone cannot play it (${String(e && (e.name && e.name !== 'Error' ? e.name : e.message) || 'stopped').slice(0, 60)})`, t = v.currentTime || st.t, go = !v.paused || !!v.error;
+        if (!done){ unfeed(); if (again){ again = false; return feed(what.at || 0, m => what.plain ? plain(m) : bad(m || why)); } return what.plain ? plain(why) : bad(why); } if (!lives-- || t < 1) return bad(why); unfeed(); feed(t, m => bad(m || why)); if (!go) v.addEventListener('loadeddata', () => v.pause(), {once: true});
+      };
+      const retry = why => { if (fixing || !alive()) return; if (st.fix) return broke(v.error); if (!file || tried) return bad(told || why); onNote('Getting this film ready for your phone…'); feed(0, m => bad(m || why)); };
+      const failed = () => retry((CODES[v.error && v.error.code] || CODES[4]) + (file && (!v.error || v.error.code >= 3) ? '. Try an MP4 (H.264) copy of it' : ''));
       const ready = () => { if (done || fixing) return; if (!alive()) return end(() => no(new Error(''))); if (!v.videoWidth) return retry('Your phone can play the sound of this file, but not its picture. Try an MP4 (H.264) copy of it'); fitFilm(); st.dirty = true; end(() => ok(v)); };
       slow = setTimeout(() => alive() && onNote('Still loading. Very large films can take a moment'), 9000);
       v.addEventListener('resize', () => alive() && fitFilm()); v.addEventListener('error', failed); v.addEventListener('loadeddata', ready);
+      if (what.way === 'feed'){ feed(what.at || 0, m => what.plain ? plain(m) : bad(m || CODES[4])); hang = setTimeout(() => { if (!done && alive()) what.plain ? plain('') : bad('Your phone did not start this film. Close other apps and try again'); }, 25000); return; }
       if (v.error) failed(); else if (v.readyState >= 2) ready();
     });
   }

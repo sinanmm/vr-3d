@@ -200,7 +200,7 @@ body.vr #vrUI{display:block}
 @media (orientation:portrait){body.vr #rotate{display:grid}}
 @media (prefers-reduced-motion:reduce){#rotate i{animation:none;transform:rotate(-90deg)}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","mediabunny":"./cinema/mediabunny-1.66.8.min.js"}}</script>
 </head>
 <body class="pre">
 <video id="cam" playsinline muted autoplay></video>
@@ -271,7 +271,7 @@ body.vr #vrUI{display:block}
   <p><b>Both eyes:</b> YouTube, Vimeo, TikTok, Twitch, Facebook, Streamable, video files (.mp4, .mov, .m3u8)<br><b>Left eye only:</b> Instagram, X, Dailymotion, Google Drive, other sites<br><b>Not possible:</b> Netflix, Prime Video, Hotstar (copy protection)</p>
 </form></div>
 
-<input id="movie" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv" hidden>
+<input id="movie" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv,.ts,.m2ts,.mts,.3gp" hidden>
 
 <div id="start">
   <div class="card"><div>
@@ -1782,7 +1782,7 @@ function enterVR(){
   mirror(hudEl, hudR, () => true);
   for (const o of panels) mirror(o.element, o.mirror || copyOf(o), () => !o.element.hidden);
   const c = document.createElement('canvas'); c.width = 1280; c.height = 720; ps.mirror.querySelector('.scr').appendChild(c); castR = c.getContext('2d'); castR.drawImage(castC, 0, 0);
-  if (!light) ytRightOn();
+  if (!light && ytP) ytRightOn();
   const first = openFirst; if (live) front(ps); else if (openFirst){ openFirst = false; front(vid); if (ytL.basic) byHand(); else ytPlay(); needTap = needTap || 'sound'; } else if (onScreen) front(vid); else if (world !== 'cinema') home();
   if (first && !live) return ytL.basic ? 0 : toast('Tap the screen once for sound', 8000);
   if (world === 'cinema'){ cineShow(8000); if (ori || motionOK) return; }
@@ -2068,7 +2068,7 @@ function cineIn(){
     () => { hallP = null; if (world === 'cinema'){ setWorld('room'); toast(gl.capabilities.isWebGL2 ? 'The cinema could not load. Check your internet and try again' : 'The cinema needs a newer browser (iOS 15 or later)', 6000); } });
 }
 function cineOut(){
-  cineNeed = ''; cbar.element.hidden = true; if (cine){ cine.dispose(); cine = null; hallP = null; }
+  cineNeed = ''; filmNow = filmWas = null; filmMark(false); cbar.element.hidden = true; if (cine){ cine.dispose(); cine = null; hallP = null; }
   if (gl.getPixelRatio() !== DPR) gl.setPixelRatio(DPR); if (audio.ac) audio.ac.suspend().catch(() => {});
   if (vid.userData.docked) cineUndock();
   if (cineWas){ for (const [o, shut] of cineWas) if (vr.on){ const s = vr.saved && vr.saved.find(s => s.o === o); if (s) s.shut = shut; } else if (o !== cbar && o.element.hidden !== shut) shut ? BIG.includes(o) ? closeScreen(o) : o.element.hidden = true : openScreen(o); cineWas = null; }
@@ -2096,16 +2096,33 @@ function cineAim(){
 }
 /* a video element for a file from the gallery (or a link to a file). Made and started inside the tap, because phones only allow sound then */
 function cineFilm(what){
-  const v = document.createElement('video'), file = what instanceof Blob, url = file ? URL.createObjectURL(what) : '';
+  const v = document.createElement('video'), file = what instanceof Blob, how = file ? cineWay(what) : {}, url = file && how.way !== 'feed' ? URL.createObjectURL(what) : '';
   v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.disableRemotePlayback = true; v.style.cssText = castV.style.cssText; document.body.appendChild(v);
-  if (!file) v.crossOrigin = 'anonymous'; v.src = file ? url : what.url; return {video: v, url, file: file && what, own: true, name: what.name || 'Video'};
+  if (!file) v.crossOrigin = 'anonymous'; if (url || !file) v.src = url || what.url; if (file){ filmNow = {n: what.name, s: what.size, w: how.way, t: how.at}; if (how.big) cineRest(); }
+  return {video: v, url, file: file && what, own: true, name: what.name || 'Video', ...how};
+}
+/* iPhones keep a film that they play from a file in memory, and iOS stops the page when it is some GB. So large films, and kinds the browser does not know, are fed in small parts */
+const apple = /AppleWebKit/.test(navigator.userAgent) && !/Chrom|Android/.test(navigator.userAgent);
+function cineWay(f){
+  const plain = /\.(mp4|m4v|mov|qt|webm|3gp)$/i.test(f.name) || /^video\/(mp4|quicktime|webm|3gpp)$/.test(f.type), same = filmWas && filmWas.s === f.size && filmWas.n === f.name ? filmWas : null, mse = window.ManagedMediaSource || window.MediaSource;
+  return {way: !plain || mse && (apple && f.size > 2e8 || same && same.w === 'plain') ? 'feed' : 'plain', plain: plain || !apple, apple, big: f.size > 1e9 || light, small: light || !!same && same.w === 'feed', at: same && same.t > 20 ? same.t - 4 : 0};
+}
+/* which film is running, kept on the phone only. If it is still there when the page opens again, the phone had to stop the page */
+let filmNow = null, filmWas = null; try { filmWas = JSON.parse(localStorage.getItem('skv-film')); } catch {}
+const filmMark = on => { try { if (on && filmNow) localStorage.setItem('skv-film', JSON.stringify(filmNow)); else localStorage.removeItem('skv-film'); } catch {} }; filmMark(false);
+setInterval(() => { const v = cineVid(); if (!filmNow || document.hidden) return; if (v && cine.film.own && v.currentTime > 1) filmNow.t = v.ended ? 0 : Math.round(v.currentTime); filmMark(true); }, 4000);
+addEventListener('pagehide', () => filmMark(false)); document.addEventListener('visibilitychange', () => filmMark(!document.hidden));
+/* a film of some GB gets the phone for itself: the web players, the camera and hand tracking rest until you leave the cinema */
+function cineRest(){
+  if (!vid.element.hidden) closeScreen(vid); ytDrop(); if (!running || noCam) return;
+  noCam = true; if (cam.srcObject){ cam.srcObject.getTracks().forEach(t => t.stop()); cam.srcObject = null; } if (hl){ try { hl.close(); } catch {} hl = null; res = null; $('#bHands').hidden = false; toast('Hands and camera rest during this big film. Look at a button to press it', 5000); }
 }
 function cineUnlock(v){ v.play().then(() => { if (!v.dataset.go) v.pause(); }).catch(e => { if (e.name === 'NotAllowedError' && !$('#start')){ cineNeed = 'play'; toast('Tap the screen once to start the film', 9000); } }); }
 function cineAudio(){
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}      // iPhone: sound also with the silent switch on
   try { audio.ac = audio.ac || new (window.AudioContext || window.webkitAudioContext)(); audio.ac.resume().catch(() => {}); } catch {}
 }
-function cineThrow(f){ f.video.pause(); f.video.removeAttribute('src'); f.video.load(); f.video.remove(); if (f.url) URL.revokeObjectURL(f.url); }
+function cineThrow(f){ filmNow = null; filmMark(false); f.video.pause(); f.video.removeAttribute('src'); f.video.load(); f.video.remove(); if (f.url) URL.revokeObjectURL(f.url); }
 function cinePick(){
   if (navigator.userActivation && !navigator.userActivation.isActive){ cineNeed = 'file'; return toast('Take the phone out of the headset, then tap the screen to choose a video', 9000); }
   cineNeed = ''; toggleMenu(false); vr.fs = false; movie.click();                     // vr.fs: choosing a file ends full screen, that must not end VR
@@ -2124,9 +2141,9 @@ async function cineGo(what, orElse){
   let c; try { c = await cineHall(); } catch { if (f.own) cineThrow(f); return; }
   if (world !== 'cinema' || cine !== c && cine){ if (f.own) cineThrow(f); return; }
   if (!vid.element.hidden) closeScreen(vid);
-  try { await c.play(f); } catch (e){ if (e.message) orElse ? orElse() : toast(e.message, 9000); cineShow(9000); return; }
+  try { await c.play(f); } catch (e){ if (f.own && f.file){ filmNow = null; filmMark(false); } if (e.message) orElse ? orElse() : toast(e.message, 9000); cineShow(9000); return; }
   if (!f.own) return cineShow();
-  f.video.dataset.go = 1; f.video.currentTime = 0; f.video.addEventListener('ended', () => cineShow(20000)); cineStart();
+  f.video.dataset.go = 1; f.video.currentTime = f.at || 0; filmMark(true); if (f.at) toast('Carrying on where the film stopped', 4000); f.video.addEventListener('ended', () => cineShow(20000)); cineStart();
 }
 async function cineStart(){
   const v = cineVid(); if (!v) return; if (v.ended) v.currentTime = 0; v.muted = false; cineNeed = '';
@@ -2139,7 +2156,7 @@ for (const ev of ['touchend', 'click']) document.addEventListener(ev, () => { if
 function cineToggle(){ const v = cineVid(); if (v){ if (cine.film.live) return; v.paused || v.ended ? cineStart() : v.pause(); cineShow(v.paused ? 3000 : 5000); } else if (onYT()){ acts.play(); cineShow(); } else cinePick(); }
 function cineSkip(d){ const v = cineVid(); if (v){ if (v.duration < 1e6) v.currentTime = THREE.MathUtils.clamp(v.currentTime + d, 0, Math.max(0, v.duration - .3)); } else if (onYT()) ytSeek(d); cineShow(); }
 function cineSeek(p){ const v = cineVid(); if (v && v.duration < 1e6) v.currentTime = p * v.duration; else if (onYT() && ytP.getDuration) ytP.seekTo(p * ytP.getDuration(), true); cineShow(); }
-function cineVolume(d){ if (onYT()){ if ((d > 0) === muted) ytSound(d > 0); return; } cineVol = THREE.MathUtils.clamp(Math.round((cineVol + d) * 10) / 10, 0, 1); if (cine) cine.sound.volume(cineVol); if (cine && cine.film.live && d > 0) psSound(); toast('Volume ' + Math.round(cineVol * 100) + '%'); cineShow(); }
+function cineVolume(d){ if (onYT()){ if ((d > 0) === muted) ytSound(d > 0); return; } cineVol = THREE.MathUtils.clamp(Math.round((cineVol + d) * 10) / 10, 0, 1); if (cine) cine.sound.volume(cineVol); { const v = cineVid(); if (v && cine.film.own && !cine.sound.spatial && Math.abs(v.volume - cineVol) > .01){ cineVol = 1; cineShow(); return toast('Use the volume buttons on the side of your phone', 4000); } } if (cine && cine.film.live && d > 0) psSound(); toast('Volume ' + Math.round(cineVol * 100) + '%'); cineShow(); }
 document.addEventListener('visibilitychange', () => { const v = cineVid(); if (document.hidden && v && cine.film.own) v.pause(); });
 const clockOf = s => { s = Math.max(0, s | 0); const h = s / 3600 | 0, m = (s / 60 | 0) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 let cineTxt = 0;
@@ -2167,7 +2184,7 @@ function cineTick(dt, now){
   if (!cine) return; const v = cineVid(), on = cineOn();
   if (!vid.element.hidden) cineDock(); else if (vid.userData.docked) cineUndock();
   cine.lights = on ? 0 : v || onYT() ? .22 : 1; if (!v) cine.blind(onYT() && on ? .13 : 0);
-  if (v && cine.film.own && !cine.sound.spatial && audio.ac && audio.ac.state === 'running' && v.dataset.go && !v.paused && !/\.m3u8/i.test(v.src)) cine.sound.start(v, audio.ac);
+  if (v && cine.film.own && !cine.sound.spatial && audio.ac && audio.ac.state === 'running' && v.dataset.go && !v.paused && !/\.m3u8/i.test(v.src) && !(apple && cine.film.fix)) cine.sound.start(v, audio.ac);
   cineBar(now); cineSmooth(now); cine.update(dt, now / 1000);
 }
 
@@ -2200,6 +2217,7 @@ addEventListener('pointerup', () => { touchTip = null; });
 let crashes = 0, running = false; try { crashes = +localStorage.getItem('skv-crash') || 0; } catch {}
 const light = crashes > 0, markRun = n => { try { localStorage.setItem('skv-crash', n); } catch {} };
 addEventListener('pagehide', () => markRun(0));
+if (filmWas) $('#st').textContent = `Your phone stopped “${String(filmWas.n).slice(0, 40)}”, probably to free memory. Choose it again: it carries on where it was, in a lighter way`;
 document.addEventListener('visibilitychange', () => { if (running) markRun(document.hidden ? 0 : crashes + 1); });
 /* load the player now, so the tap on Start can already unlock it */
 { let l = null; try { l = linkOf((JSON.parse(localStorage.getItem('skv-layout-v1')) || {}).yt, true); } catch {} loadYT(l && l.key && !(light && l.k !== 'yt') ? l : lastYT, false); if (!light){ copyOf(vid); ytRightOn(); } }
